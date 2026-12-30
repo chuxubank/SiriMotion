@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Siri 动效</string>
+    <color name="night">#06070B</color>
+    <style name="Theme.Astra" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/night</item>
+        <item name="android:colorAccent">#B7D5FF</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:navigationBarColor">@color/night</item>
+    </style>
+</resources>

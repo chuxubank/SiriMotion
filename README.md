@@ -1,0 +1,84 @@
+# SiriMotion
+
+用 Jetpack Compose、Canvas 和 AGSL 在 Android 上实时绘制八款 Siri 语音动效。可以暂停在同一帧切换样式，也可以用麦克风驱动。
+
+[下载演示 APK](https://github.com/chuxubank/SiriMotion/releases/download/v1.0/SiriMotion-1.0-demo.apk) · [60 FPS 视频](docs/preview.mp4) · [同屏大图](docs/effects.png) · [验证记录](docs/validation.md)
+
+<p>
+  <img src="docs/app.png" width="281" alt="应用主界面，默认显示流彩光球">
+  <img src="docs/preview.webp" width="343" alt="从经典麦克风到棱镜声波的八款同屏动画">
+</p>
+
+这是独立的动效研究项目，与 Apple 无关联。演示 APK 使用调试签名，支持 Android 8.0 及以上版本。
+
+## 体验
+
+- 默认播放无声演示，依次模拟提问、处理和回答。左右滑动、点缩略图或箭头都能换款。
+- 点动画区或右上角展开按钮可隐藏控件，按对应设计的相对尺寸和位置显示。全屏下仍能左右滑动，点一下或按返回键回到控制页。
+- 在“动画设置”里可调节 0.25× 到 2× 的速度和 0% 到 200% 的响应强度，也可以从头播放。
+- 选择“麦克风”后才会请求录音权限。应用在前台播放时用 20 ms 单声道 PCM 片段计算 RMS 音量，暂停、切回演示或退到后台时释放录音器。音频不写入文件，应用没有网络权限。拒绝授权时仍可使用演示。
+- 麦克风模式只驱动聆听动画。处理状态可由调用方传入，演示模式会自动进入。项目不提供语音识别、语音合成或 Siri 服务。
+
+## 设计对应
+
+按 iPhone 的主要设计变化分组。具体设备、系统版本、语言和 Apple Intelligence 可用性会影响原机显示的样式。最后一项单列发布演示中的视觉设计。
+
+| 参考 | 组件枚举 | 动效 |
+| --- | --- | --- |
+| [iOS 5–6](https://www.macworld.com/article/221919/ios-7-review-radical-redesign-is-more-than-skin-deep.html/0) | `Microphone` | 金属麦克风，紫色灯阵随音量升降，处理时外圈旋转 |
+| [iOS 7–8](https://www.macworld.com/article/221892/get-to-know-ios-7-siri.html) | `Monochrome` | 六条白色曲线共用交点，结束时卷成麦克风外圈 |
+| [iOS 9–10](https://pxlnv.com/blog/ios-9-review/) | `Spectrum` | 三组对称彩色驻波相互叠加 |
+| [iOS 11–13](https://arstechnica.com/gadgets/2017/09/ios-11-thoroughly-reviewed/) | `Ribbon` | 主峰和侧峰独立漂移，收束到彩色旋转图案 |
+| [iOS 14–17](https://developer.apple.com/videos/play/wwdc2020/101/?time=792) | `Orb` | 底部光球，弯曲色片、焦点与外壳反光独立运动 |
+| [iOS 18 / 26](https://www.apple.com/newsroom/2024/06/introducing-apple-intelligence-for-iphone-ipad-and-mac/) | `Edge` | 从右侧键位向两侧扩散的渐变边光，亮度和宽度随音量改变 |
+| [iOS 27](https://developer.apple.com/videos/play/wwdc2026/101/?time=2108) | `Island` | 顶部短胶囊展开为玻璃圆球，处理时收成长胶囊并旋转六个光点 |
+| [Siri AI 发布演示](https://www.apple.com/newsroom/2026/09/siri-ai-a-profoundly-more-capable-and-personal-assistant-is-here/) | `Pearl` | 球壳放大淡出，中心光束展开为带色散的双层声波 |
+
+所有效果都由程序绘制，应用不依赖截图、视频、序列帧或苹果私有资源。参考来自公开画面，演示的音量曲线由程序合成。尚未在相同屏幕和音频输入下逐帧比对原机，不能保证像素级或时间上的 1:1。不同 Android 设备的圆角、色域和图形驱动也会造成差异。
+
+## 构建
+
+在 Android Studio 中打开本目录，或在配置好 JDK 和 Android SDK 的终端执行以下命令。本次验证使用 Temurin 25.0.5.1、Android SDK Platform 37.2 和 Build Tools 37.0.0，最低支持 Android 8.0（API 26）。
+
+```sh
+./gradlew :app:assembleDemo
+```
+
+可安装的本地演示包位于 `app/build/outputs/apk/demo/app-demo.apk`。它继承 Release 优化并使用本机调试签名，仅供本地试用。正式构建使用 `:app:assembleRelease`，默认输出未签名 APK。日常调试使用 `:app:assembleDebug`。
+
+## 接入 Compose
+
+入口在 [SiriAnimation.kt](app/src/main/java/dev/astra/siri/animation/SiriAnimation.kt)。复制 [animation](app/src/main/java/dev/astra/siri/animation) 包到已有 Compose Android 项目时，保留 Compose Foundation 和 Lifecycle Runtime Compose 依赖。预览文件可选，用到 `ui-tooling-preview`。组件按传入的 `Modifier` 确定绘制范围，建议为边光提供整个窗口，为横向声波留出约四分之一屏宽的高度。
+
+```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import dev.astra.siri.animation.SiriAnimation
+import dev.astra.siri.animation.SiriStyle
+
+@Composable
+fun OrbDemo() {
+    SiriAnimation(style = SiriStyle.Orb, modifier = Modifier.size(240.dp))
+}
+
+@Composable
+fun VoiceOverlay(level: () -> Float, processing: Boolean, playing: Boolean) {
+    SiriAnimation(
+        style = SiriStyle.Edge,
+        modifier = Modifier.fillMaxSize(),
+        amplitude = level,
+        thinking = processing,
+        playing = playing,
+        cornerRadius = 40.dp,
+    )
+}
+```
+
+`amplitude` 是在主线程按帧读取的轻量函数，返回 0 到 1 的音量。传入 `null` 使用演示，返回 `0f` 表示实时静音。可参考 [AudioMeter.kt](app/src/main/java/dev/astra/siri/audio/AudioMeter.kt) 将音频采样换算为音量。组件本身不会申请权限或开启麦克风。
+
+多种动效同步时，只调用一次 `rememberSiriFrame(...)`，给多个 `SiriVisualizer` 传入同一个 `{ clock.value }`。需要精确指定某一帧时，可以直接提供 [SiriFrame](app/src/main/java/dev/astra/siri/animation/VoiceMotion.kt)。`seconds` 表示动画时间，`level`、`thinking`、`expansion` 和 `reveal` 分别控制音量、处理进度、棱镜展开和入场进度，范围均为 0 到 1。
+
+Android 13 及以上使用 AGSL 绘制光球、边光、灵动岛和棱镜。Android 8–12L 及运行时着色器编译失败时使用 Canvas 近似绘制，发光、折射和边缘柔化会有差异。其余四种效果各版本都用 Canvas 绘制。
