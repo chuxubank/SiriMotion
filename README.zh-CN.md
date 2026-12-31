@@ -4,7 +4,7 @@
 
 用 Jetpack Compose、Canvas 和 AGSL 在 Android 上实时绘制八款 Siri 语音动效。可以暂停在同一帧切换样式，也可以用麦克风驱动。
 
-[下载演示 APK](https://github.com/chuxubank/SiriMotion/releases/download/v1.0/SiriMotion-1.0-demo.apk) · [60 FPS 视频](docs/preview.mp4) · [同屏大图](docs/effects.png) · [验证记录](docs/validation.md)
+[下载演示 APK](https://github.com/chuxubank/SiriMotion/releases/download/v1.1/SiriMotion-1.1-demo.apk) · [v1.0 与 v1.1 对比](https://github.com/chuxubank/SiriMotion/releases/download/v1.1/SiriMotion-1.1-comparison.mp4) · [60 FPS 视频](docs/preview.mp4) · [同屏大图](docs/effects.png) · [验证记录](docs/validation.md)
 
 <p>
   <img src="docs/app.png" width="281" alt="应用主界面，默认显示流彩光球">
@@ -15,7 +15,7 @@
 
 ## 体验
 
-- 默认播放无声演示，依次模拟提问、处理和回答。左右滑动、点缩略图或箭头都能换款。
+- 默认播放无声演示，依次模拟提问、处理和回答。左右滑动、点缩略图或箭头都能换款。演示播放中切换到 Orb、Edge、Island 或 Pearl，会从该款的入场动画开始。先暂停再切换，可对比同一时刻的效果。
 - 点动画区或右上角展开按钮可隐藏控件，按对应设计的相对尺寸和位置显示。全屏下仍能左右滑动，点一下或按返回键回到控制页。
 - 在“动画设置”里可调节 0.25× 到 2× 的速度和 0% 到 200% 的响应强度，也可以从头播放。
 - 选择“麦克风”后才会请求录音权限。应用在前台播放时用 20 ms 单声道 PCM 片段计算 RMS 音量，暂停、切回演示或退到后台时释放录音器。音频不写入文件，应用没有网络权限。拒绝授权时仍可使用演示。
@@ -31,12 +31,12 @@
 | [iOS 7–8](https://www.macworld.com/article/221892/get-to-know-ios-7-siri.html) | `Monochrome` | 六条白色曲线共用交点，结束时卷成麦克风外圈 |
 | [iOS 9–10](https://pxlnv.com/blog/ios-9-review/) | `Spectrum` | 三组对称彩色驻波相互叠加 |
 | [iOS 11–13](https://arstechnica.com/gadgets/2017/09/ios-11-thoroughly-reviewed/) | `Ribbon` | 主峰和侧峰独立漂移，收束到彩色旋转图案 |
-| [iOS 14–17](https://developer.apple.com/videos/play/wwdc2020/101/?time=792) | `Orb` | 底部光球，弯曲色片、焦点与外壳反光独立运动 |
-| [iOS 18 / 26](https://www.apple.com/newsroom/2024/06/introducing-apple-intelligence-for-iphone-ipad-and-mac/) | `Edge` | 从右侧键位向两侧扩散的渐变边光，亮度和宽度随音量改变 |
-| [iOS 27](https://developer.apple.com/videos/play/wwdc2026/101/?time=2108) | `Island` | 顶部短胶囊展开为玻璃圆球，处理时收成长胶囊并旋转六个光点 |
-| [Siri AI 发布演示](https://www.apple.com/newsroom/2026/09/siri-ai-a-profoundly-more-capable-and-personal-assistant-is-here/) | `Pearl` | 球壳放大淡出，中心光束展开为带色散的双层声波 |
+| [iOS 14–17](https://developer.apple.com/videos/play/wwdc2020/101/?time=808) | `Orb` | 底部光球随音量收放，弯曲色片翻转，焦点在球壳内移动 |
+| [iOS 18 / 26](https://www.apple.com/newsroom/2024/06/introducing-apple-intelligence-for-iphone-ipad-and-mac/) | `Edge` | 侧键亮光沿圆角向两侧扩散，外缘细亮带和内侧光晕随音量起伏 |
+| [iOS 27](https://developer.apple.com/videos/play/wwdc2026/101/?time=2108) | `Island` | 顶部固定，玻璃胶囊向下展开露出彩色波形，处理时收成长胶囊，左侧六个光点旋转 |
+| [Siri AI 发布演示](https://www.apple.com/newsroom/2026/09/siri-ai-a-profoundly-more-capable-and-personal-assistant-is-here/) | `Pearl` | 球壳放大淡出，中心白光展开为两层交叠光带，蓝金色高光沿折面移动 |
 
-所有效果都由程序绘制，应用不依赖截图、视频、序列帧或苹果私有资源。参考来自公开画面，演示的音量曲线由程序合成。尚未在相同屏幕和音频输入下逐帧比对原机，不能保证像素级或时间上的 1:1。不同 Android 设备的圆角、色域和图形驱动也会造成差异。
+所有效果都由程序绘制，应用不依赖截图、视频、序列帧或苹果私有资源。本次对照公开演示的关键帧调整形状和节奏，演示的音量曲线由程序合成。尚未在相同屏幕和音频输入下逐帧比对原机，不能保证像素级或时间上的 1:1。不同 Android 设备的圆角、色域和图形驱动也会造成差异。
 
 ## 构建
 
@@ -83,4 +83,4 @@ fun VoiceOverlay(level: () -> Float, processing: Boolean, playing: Boolean) {
 
 多种动效同步时，只调用一次 `rememberSiriFrame(...)`，给多个 `SiriVisualizer` 传入同一个 `{ clock.value }`。需要精确指定某一帧时，可以直接提供 [SiriFrame](app/src/main/java/dev/astra/siri/animation/VoiceMotion.kt)。`seconds` 表示动画时间，`level`、`thinking`、`expansion` 和 `reveal` 分别控制音量、处理进度、棱镜展开和入场进度，范围均为 0 到 1。
 
-Android 13 及以上使用 AGSL 绘制光球、边光、灵动岛和棱镜。Android 8–12L 及运行时着色器编译失败时使用 Canvas 近似绘制，发光、折射和边缘柔化会有差异。其余四种效果各版本都用 Canvas 绘制。
+Android 13 及以上使用 AGSL 绘制光球、边光、灵动岛和棱镜。Android 8–12L 及运行时着色器编译失败时使用 Canvas 近似绘制，发光、折射和边缘柔化会有差异。其余四种效果各版本都用 Canvas 绘制。Island 下半部透出背景，用高光模拟折射，不会采样或扭曲下方的实际界面。

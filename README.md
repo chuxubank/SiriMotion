@@ -4,7 +4,7 @@
 
 SiriMotion renders eight Siri-inspired voice animations on Android using Jetpack Compose, Canvas, and AGSL. Pause the demo to compare styles at the same point in time, or use your microphone to see how each animation responds to your voice.
 
-[Download the demo APK](https://github.com/chuxubank/SiriMotion/releases/download/v1.0/SiriMotion-1.0-demo.apk) · [60 fps video](docs/preview.mp4) · [Full-size comparison](docs/effects.png) · [Test results (in Chinese)](docs/validation.md)
+[Download the demo APK](https://github.com/chuxubank/SiriMotion/releases/download/v1.1/SiriMotion-1.1-demo.apk) · [Compare v1.0 and v1.1](https://github.com/chuxubank/SiriMotion/releases/download/v1.1/SiriMotion-1.1-comparison.mp4) · [60 fps video](docs/preview.mp4) · [Full-size comparison](docs/effects.png) · [Test results (in Chinese)](docs/validation.md)
 
 <p>
   <img src="docs/app.png" width="281" alt="SiriMotion controls with the default Orb animation">
@@ -17,7 +17,7 @@ SiriMotion is an independent project with no affiliation with Apple. The demo AP
 
 The app opens in **Demo** (演示) mode. A silent loop simulates a question, a processing phase, and a reply. The app interface is in Chinese.
 
-- **Switch styles** by swiping left or right, tapping a thumbnail, or using the arrows.
+- **Switch styles** by swiping left or right, tapping a thumbnail, or using the arrows. In Demo mode, selecting Orb, Edge, Island, or Pearl during playback starts its entrance animation. Pause first to compare styles at the same instant.
 - **Go full screen** by tapping the animation or the expand button in the upper right. Each style appears at its intended relative size and position. Swipe to change styles, then tap the screen or press Back to restore the controls.
 - **Adjust playback** in Animation settings (动画设置). Change the speed from 0.25× to 2×, set the response strength from 0% to 200%, or restart the animation.
 - **Use your voice** by switching to Microphone (麦克风). The app asks for recording permission only when you select this mode. If you decline, the demo remains available.
@@ -36,14 +36,14 @@ The table groups the designs by major changes to Siri on iPhone. The original ap
 | [iOS 7–8](https://www.macworld.com/article/221892/get-to-know-ios-7-siri.html) | `Monochrome` | Six white curves cross at shared points, then curl into a ring around the microphone. |
 | [iOS 9–10](https://pxlnv.com/blog/ios-9-review/) | `Spectrum` | Three sets of symmetrical, colored standing waves overlap. |
 | [iOS 11–13](https://arstechnica.com/gadgets/2017/09/ios-11-thoroughly-reviewed/) | `Ribbon` | The main and side peaks drift independently before folding into a rotating swirl of color. |
-| [iOS 14–17](https://developer.apple.com/videos/play/wwdc2020/101/?time=792) | `Orb` | An orb sits near the bottom of the screen. Curved layers of color, a bright focal point, and surface reflections move independently. |
-| [iOS 18 / 26](https://www.apple.com/newsroom/2024/06/introducing-apple-intelligence-for-iphone-ipad-and-mac/) | `Edge` | A gradient spreads in both directions from the side button along the screen border. Its brightness and width follow the volume. |
-| [iOS 27](https://developer.apple.com/videos/play/wwdc2026/101/?time=2108) | `Island` | A short pill at the top of the screen opens into a glass sphere. During processing, it stretches into a longer pill with six rotating dots. |
-| [Siri AI announcement](https://www.apple.com/newsroom/2026/09/siri-ai-a-profoundly-more-capable-and-personal-assistant-is-here/) | `Pearl` | The shell expands and fades as a central beam splits into a two-layer waveform with prismatic edges. |
+| [iOS 14–17](https://developer.apple.com/videos/play/wwdc2020/101/?time=808) | `Orb` | An orb sits near the bottom of the screen. Curved sheets of color tilt through the light as the focus moves inside the shell. The orb grows and shrinks with your voice. |
+| [iOS 18 / 26](https://www.apple.com/newsroom/2024/06/introducing-apple-intelligence-for-iphone-ipad-and-mac/) | `Edge` | A flash at the side button travels around the rounded corners in both directions. The thin outer band and its softer glow pulse with volume. |
+| [iOS 27](https://developer.apple.com/videos/play/wwdc2026/101/?time=2108) | `Island` | A glass capsule opens downward around a colored waveform. During processing it flattens into a wider pill with six rotating dots. |
+| [Siri AI announcement](https://www.apple.com/newsroom/2026/09/siri-ai-a-profoundly-more-capable-and-personal-assistant-is-here/) | `Pearl` | The shell expands and fades as a white beam splits into two overlapping ribbons. Blue and gold highlights move along the folds. |
 
 The app draws every frame in real time and generates the demo volume curve in code. It uses no screenshots, video clips, image sequences, or proprietary Apple assets.
 
-The animations are based on publicly available footage. We have yet to compare them frame by frame against an iPhone with matching display conditions and audio input, so exact timing and pixel accuracy are unverified. Screen corners, color gamut, and graphics drivers can also affect the result on Android.
+Selected frames from public demos guided the shapes and timing. Exact pixel and timing matches remain unverified on identical displays with the same audio input. Screen corners, color gamut, and graphics drivers can also affect the result on Android.
 
 ## Build
 
@@ -107,4 +107,4 @@ Call `rememberSiriFrame(...)` once and pass the same `{ clock.value }` lambda to
 
 ### Rendering compatibility
 
-On Android 13 and later, `Orb`, `Edge`, `Island`, and `Pearl` use AGSL. On Android 8.0 through 12L, or if a runtime shader fails to compile, they fall back to Canvas. Glow, refraction, and edge softness can differ between the two renderers. The other four styles use Canvas on all supported Android versions.
+On Android 13 and later, `Orb`, `Edge`, `Island`, and `Pearl` use AGSL. On Android 8.0 through 12L, or if a runtime shader fails to compile, they fall back to Canvas. Glow, refraction, and edge softness can differ between the two renderers. The other four styles use Canvas on all supported Android versions. Island lets the background show through the bottom of the lens and simulates refraction with highlights. It does not sample or warp the interface beneath it.
