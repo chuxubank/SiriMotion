@@ -66,9 +66,26 @@ internal fun Gallery(
     val frame = key(replay) {
         rememberSiriFrame(amplitude, playing = playing, speed = speed.value, gain = gain.value)
     }
+    // A newly selected optical demo should include its entrance. Paused
+    // comparisons and live input keep their existing sample and audio filter.
+    val select: (SiriStyle) -> Unit = { next ->
+        if (next != selected) {
+            if (playing && amplitude == null && next >= SiriStyle.Orb) replay++
+            selected = next
+        }
+    }
+    val enteredAt = rememberSaveable(selected, replay, immersive) {
+        if (playing && (immersive || amplitude != null)) frame.value.seconds else -1f
+    }
+    val sample: () -> SiriFrame = {
+        val f = frame.value
+        val elapsed = f.seconds - enteredAt
+        if (enteredAt <= 0f || elapsed >= .54f) f
+        else f.copy(reveal = (elapsed / .54f).coerceIn(0f, 1f))
+    }
     val step: (Int) -> Unit = { delta ->
         val all = SiriStyle.entries
-        selected = all[(selected.ordinal + delta).mod(all.size)]
+        select(all[(selected.ordinal + delta).mod(all.size)])
     }
     val currentStep by rememberUpdatedState(step)
     BackHandler(immersive, onToggleImmersive)
@@ -95,11 +112,11 @@ internal fun Gallery(
     ) {
         Backdrop(selected, immersive)
         if (selected == SiriStyle.Edge) {
-            key(replay) { EdgeLighting(playing, frame = { frame.value }) }
+            EdgeLighting(sample)
         }
         if (immersive) {
             Box(stageModifier) {
-                OriginalPosition(selected, frame = { frame.value })
+                OriginalPosition(selected, sample)
             }
         } else {
             Column(
@@ -109,14 +126,14 @@ internal fun Gallery(
                 Header(onAdjust = { adjusting = true }, onExpand = onToggleImmersive)
                 val controls: @Composable () -> Unit = {
                     EffectControls(
-                        selected, playing, amplitude != null, short, step, { selected = it },
+                        selected, playing, amplitude != null, short, step, select,
                         onChangeSource, onTogglePlayback, level = { frame.value.level },
                     )
                 }
                 if (horizontal) {
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) {
-                            Showcase(selected, stageModifier) { frame.value }
+                            Showcase(selected, stageModifier, sample)
                         }
                         Box(
                             Modifier.fillMaxWidth(.53f).padding(end = 8.dp)
@@ -126,7 +143,7 @@ internal fun Gallery(
                     }
                 } else {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
-                        Showcase(selected, stageModifier) { frame.value }
+                        Showcase(selected, stageModifier, sample)
                     }
                     controls()
                 }

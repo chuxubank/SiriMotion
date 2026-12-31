@@ -8,11 +8,11 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -23,7 +23,6 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.Dp
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -41,218 +40,166 @@ internal fun Modifier.canvasOptics(
 
 private fun Modifier.canvasEdge(radius: Dp, frame: () -> SiriFrame) = drawWithCache {
     val matrix = Matrix()
-    val shader = SweepGradient(size.width / 2f, size.height / 2f, intArrayOf(
-        0xFFFF5573.toInt(), 0xFFFFAF32.toInt(), 0xFFFF3691.toInt(), 0xFFBA50FF.toInt(),
-        0xFF3764FF.toInt(), 0xFF13BAFF.toInt(), 0xFF7652FF.toInt(), 0xFFFF5573.toInt(),
+    val w = size.width
+    val h = size.height
+    val base = size.minDimension
+    val shader = SweepGradient(w / 2f, h / 2f, intArrayOf(
+        0xFF17BCFF.toInt(), 0xFF4046FF.toInt(), 0xFFF72993.toInt(), 0xFF9C22FF.toInt(),
+        0xFFFF9E12.toInt(), 0xFFFF1B6C.toInt(), 0xFF703CFF.toInt(), 0xFFFF3EBA.toInt(), 0xFF17BCFF.toInt(),
     ), null)
     val brush = ShaderBrush(shader)
-    val corner = CornerRadius(radius.toPx().coerceIn(0f, size.minDimension / 2f))
+    val r = radius.toPx().coerceIn(0f, base / 2f)
+    val corner = CornerRadius(r)
     val mask = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), corner)) }
-    val strokes = Array(13) { Stroke((it + 1f) * size.minDimension * .012f) }
-    val highlight = Stroke(size.minDimension * .005f)
-    val wedge = Path()
-    val origin = Offset(size.width * .5f, size.height * .355f)
-    val angles = Rect(origin, size.maxDimension)
+    val origin = Offset(w, (.355f * h).coerceIn(r, h - r))
+    val burst = Brush.radialGradient(listOf(Color(0xFFC4E1FF), Color.Transparent), origin, base * .74f)
+    // Begin both arc-length traces at the side button. One runs clockwise,
+    // the other traverses the last section of the same contour.
+    val perimeter = Path().apply {
+        moveTo(origin.x, origin.y)
+        lineTo(w, h - r)
+        if (r > 0f) arcTo(Rect(w - 2*r, h - 2*r, w, h), 0f, 90f, false)
+        lineTo(r, h)
+        if (r > 0f) arcTo(Rect(0f, h - 2*r, 2*r, h), 90f, 90f, false)
+        lineTo(0f, r)
+        if (r > 0f) arcTo(Rect(0f, 0f, 2*r, 2*r), 180f, 90f, false)
+        lineTo(w - r, 0f)
+        if (r > 0f) arcTo(Rect(w - 2*r, 0f, w, 2*r), 270f, 90f, false)
+        close()
+    }
+    val trace = Path()
+    val measure = PathMeasure().apply { setPath(perimeter, true) }
+    val strokes = Array(14) { Stroke((it + 1f) * base * .012f) }
+    val highlight = Stroke(base * .003f)
     onDrawBehind {
         val f = frame()
-        if (f.reveal <= 0f) return@onDrawBehind
-        matrix.setRotate(f.seconds * 46f, center.x, center.y)
+        val progress = f.reveal
+        if (progress <= 0f) return@onDrawBehind
+        val t = f.seconds
+        matrix.setRotate(t * 55f + 12f * sin(t * 2.18f), center.x, center.y)
+        matrix.postScale(w / base, h / base, center.x, center.y)
         shader.setLocalMatrix(matrix)
-        val n = 4 + (f.level * 8).toInt()
-        if (f.reveal < 1f) {
-            val progress = f.reveal * 180f
-            wedge.rewind()
-            wedge.moveTo(origin.x, origin.y)
-            wedge.arcTo(angles, -progress, progress * 2f, false)
-            wedge.close()
+        val power = sqrt(f.level) * (1f - .74f * f.thinking)
+        val reach = 1.52f * progress + .11f * sin(progress * PI.toFloat())
+        val line = if (reach >= 1f) perimeter else {
+            val length = measure.length
+            val end = length * .5f * reach
+            trace.rewind()
+            measure.getSegment(0f, end, trace)
+            measure.getSegment(length - end, length, trace)
+            trace
         }
+        val breath = .5f + .5f * sin(4.18f * t)
+        val extent = 4.8f + 6.4f * power + (1.6f + 1.2f * power) * breath
+        val intensity = ease(progress / .095f) * (1f - .22f * f.thinking)
         clipPath(mask) {
-            fun paintEdge() {
-                for (i in n downTo 1) {
-                    val falloff = 1f - i.toFloat() / (n + 1)
-                    drawRoundRect(brush, cornerRadius = corner, alpha = (.2f * falloff + .17f / i) * falloff,
-                        style = strokes[i])
-                }
-                drawRoundRect(brush, cornerRadius = corner, alpha = .89f, style = strokes[0])
-                drawRoundRect(Color.White, cornerRadius = corner, alpha = .43f, style = highlight)
+            for (i in min(extent.toInt(), strokes.lastIndex) downTo 1) {
+                val falloff = 1f - i / extent
+                drawPath(line, brush, alpha = (.195f * falloff + .16f / i) * falloff * intensity,
+                    style = strokes[i])
             }
-            if (f.reveal < 1f) clipPath(wedge) { paintEdge() } else paintEdge()
+            drawPath(line, brush, alpha = (.81f + .15f * breath) * intensity, style = strokes[0])
+            drawPath(line, Color.White, alpha = .075f * intensity, style = highlight)
+            if (progress < .7f) {
+                val flash = ease(progress / .18f) * (1f - ease((progress - .24f) / .46f))
+                drawRect(burst, alpha = .77f * flash)
+            }
         }
     }
 }
 
 private fun Modifier.canvasOrb(frame: () -> SiriFrame) = drawWithCache {
+    val orb = OrbMotion()
     val disk = Path().apply { addOval(Rect(Offset.Zero, 1f)) }
-    val environment = Brush.sweepGradient(
-        listOf(Color(0xFF186E54), Color(0xFF3ACBDD), Color(0xFF3D2464),
-            Color(0xFF811335), Color(0xFF104386), Color(0xFF186E54)), Offset.Zero,
-    )
+    // Blend neighboring illuminations without allocating a gradient on each frame.
+    val environment = Array(24) { i ->
+        orb.update(SiriFrame(i * OrbMotion.PERIOD / 24f, 0f))
+        fun color(i: Int) = Color(orb.lights[i], orb.lights[i + 1], orb.lights[i + 2])
+        Brush.sweepGradient(listOf(color(3), color(6), color(9), color(0), color(3)), Offset.Zero)
+    }
     val shade = Brush.radialGradient(
-        0f to Color(0x640B0A12), .82f to Color(0xB0100B21), 1f to Color.Transparent,
+        0f to Color(0xDC0C0A17), .72f to Color(0x3B080B12), 1f to Color.Transparent,
         center = Offset.Zero, radius = 1f,
     )
     val focus = Brush.radialGradient(
-        0f to Color.White, .17f to Color.White, .4f to Color(0xADC6DFFF), 1f to Color.Transparent,
-        center = Offset.Zero, radius = 1f,
+        0f to Color.White, .22f to Color(0xEDFFFFFF), .48f to Color(0x6ACEDFFF),
+        1f to Color.Transparent, center = Offset.Zero, radius = 1f,
     )
-    val leaf = Path().apply {
-        moveTo(0f, -.79f)
-        cubicTo(.07f, -.52f, .65f, .11f, .09f, .23f)
-        cubicTo(-.39f, .18f, -.12f, -.38f, 0f, -.79f)
+    val flare = Path().apply {
+        moveTo(-.21f, .82f)
+        cubicTo(-.13f, .19f, -.13f, -.23f, .10f, -.18f)
+        cubicTo(.18f, .09f, -.10f, .51f, -.21f, .82f)
     }
-    val dyes = intArrayOf(0xFFFF2061.toInt(), 0xFF00F096.toInt(), 0xFF007EFF.toInt(), 0xFF24F4FF.toInt())
-    val stroke = Stroke(.009f)
+    val stroke = Stroke(.011f)
     val halo = Brush.radialGradient(
-        .64f to Color(0xAA77ABFF), .83f to Color(0x3F5788B2), 1f to Color.Transparent,
-        center = Offset.Zero, radius = 1.23f,
+        .74f to Color(0x6A9ABFE9), 1f to Color.Transparent, center = Offset.Zero, radius = 1.28f,
     )
     val glint = Brush.radialGradient(
-        listOf(Color(0xA2C6F4FF), Color.Transparent), center = Offset(.68f, -.73f), radius = .92f,
+        listOf(Color(0xB4F8F8FF), Color.Transparent), center = Offset(.68f, .73f), radius = .93f,
     )
-    val highlights = Array(dyes.size) { i ->
-        val tint = Color(dyes[i])
-        Brush.verticalGradient(listOf(tint, tint.copy(alpha = .64f), tint.copy(alpha = .24f)), -.82f, .76f)
+    val facets = arrayOf(orb.rose, orb.mint, orb.azure)
+    val colors = arrayOf(Color(0xFFFF2353), Color(0xFF06EDB5), Color(0xFF0679FF))
+    val gradients = Array(3) { i ->
+        Brush.horizontalGradient(
+            listOf(colors[i].copy(alpha = .18f), colors[i].copy(alpha = .76f)), -.55f, .55f,
+        )
+    }
+    val sheet = Path()
+    val section = FloatArray(65) {
+        val y = it / 32f - 1f
+        sqrt((1f - y*y) / (1f + .39f*y))
     }
     onDrawBehind {
         val f = frame()
+        orb.update(f)
+        val r = size.minDimension * orb.scale
+        if (r < .3f) return@onDrawBehind
         val t = f.seconds
-        val e = sqrt(f.level)
-        val r = size.minDimension * (.318f + .091f * e + .008f * sin(3.1f * t) - .017f * f.thinking)
+        val power = orb.focus[2]
+        val pos = ((t % OrbMotion.PERIOD + OrbMotion.PERIOD) % OrbMotion.PERIOD) *
+            environment.size / OrbMotion.PERIOD
+        val current = pos.toInt().coerceAtMost(environment.lastIndex)
         withTransform({ translate(center.x, center.y); scale(r, r, Offset.Zero) }) {
-            drawCircle(halo, 1.23f, Offset.Zero, alpha = .53f)
-            rotate(t * 106f, Offset.Zero) { drawCircle(environment, 1f, Offset.Zero) }
-            drawCircle(shade, 1f, Offset.Zero, alpha = 1f - .52f * e)
-            rotate(t * -140f, Offset.Zero) {
-                drawCircle(glint, 1f, Offset.Zero, alpha = .38f + .45f * e, blendMode = BlendMode.Screen)
+            drawCircle(halo, 1.28f, Offset.Zero, alpha = .42f * power)
+            rotate(-15f * sin(t * 4.6f) + 9.74f * cos(t * 2.3f), Offset.Zero) {
+                drawCircle(environment[current], 1f, Offset.Zero)
+                drawCircle(environment[(current + 1) % environment.size], 1f, Offset.Zero, pos - current)
+            }
+            drawCircle(shade, 1f, Offset.Zero)
+            rotate(-146.68f * t + 29f - 53f * sin(3.9f * t), Offset.Zero) {
+                drawCircle(glint, 1f, Offset.Zero, alpha = .53f, blendMode = BlendMode.Screen)
             }
             clipPath(disk) {
-                for (i in dyes.indices) {
-                    val phase = t * 2.86f + 1.7f * i
-                    val width = .45f + .17f * cos(phase)
-                    rotate(t * 84f + i * 117f + 21f * sin(phase), Offset.Zero) {
-                        drawOval(highlights[i], Offset(-width + .09f, -.78f), Size(width * 2, 1.42f),
-                            alpha = .28f + .23f * e, blendMode = BlendMode.Plus)
+                for (i in facets.indices) {
+                    val pose = facets[i]
+                    sheet.rewind()
+                    for (j in 0..128) {
+                        val index = if (j <= 64) j else 128 - j
+                        val y = index / 32f - 1f
+                        val width = pose[2] * section[index]
+                        val x = (if (j <= 64) width else -width) - pose[3] * (y*y - .31f) + .07f*y
+                        if (j == 0) sheet.moveTo(x, -.84f) else sheet.lineTo(x, y * .84f)
                     }
-                    rotate(t * -102f + i * 96f + 26f * cos(phase), Offset.Zero) {
-                        drawPath(leaf, highlights[i], alpha = .34f, blendMode = BlendMode.Plus)
+                    sheet.close()
+                    val tilt = kotlin.math.atan2(pose[1], pose[0]) * (180f / PI.toFloat())
+                    rotate(-tilt, Offset.Zero) {
+                        drawPath(sheet, gradients[i], alpha = .61f + .26f * power, blendMode = BlendMode.Plus)
                     }
                 }
-                scale(.36f + .34f * e, Offset.Zero) {
-                    translate(.16f * sin(t * 3.2f), .19f * cos(t * 3.72f)) {
+                rotate(-115f * t - 129f + 7f * sin(t * 5f), Offset.Zero) {
+                    drawPath(flare, Color(0x5BAAFBFF), blendMode = BlendMode.Plus)
+                    rotate(-143f - 39f * sin(t * 4.1f), Offset.Zero) {
+                        drawPath(flare, Color(0x4178CEEF), blendMode = BlendMode.Plus)
+                    }
+                }
+                translate(orb.focus[0], orb.focus[1]) {
+                    val zoom = .22f + .59f * power
+                    scale(zoom, zoom, Offset.Zero) {
                         drawCircle(focus, 1f, Offset.Zero, blendMode = BlendMode.Plus)
                     }
                 }
             }
-            drawCircle(Color.White, 1f, Offset.Zero, style = stroke, alpha = .28f)
-        }
-    }
-}
-
-private fun Modifier.canvasGlass(island: Boolean, frame: () -> SiriFrame) = drawWithCache {
-    val rim = Brush.sweepGradient(
-        listOf(Color(0xFF5288FF), Color.White, Color(0xFFC6D8E7), Color(0xFF6FB1FF),
-            Color(0xFFFED397), Color(0xFF30323A), Color(0xFF5288FF)), Offset.Zero,
-    )
-    val background = Brush.verticalGradient(
-        listOf(Color(0xFF06070A), Color(0xFF101115), if (island) Color(0xC5313442) else Color(0xFF18181A)),
-        -1f, 1f,
-    )
-    val bloom = Brush.radialGradient(listOf(Color(0x78FFFFFF), Color(0x246787B6), Color.Transparent),
-        center = Offset.Zero, radius = 1f)
-    val stroke = Stroke(.009f)
-    val ringGlow = Stroke(.032f)
-    val interior = Stroke(.105f)
-    val wave = Array(3) { Path() }
-    val layers = Array(3) { FloatArray(97) }
-    val falloff = FloatArray(97) {
-        val x = it / 48f - 1f
-        exp(-(if (island) 3.82f else 2.95f) * x * x) * (1f - ease((kotlin.math.abs(x) - .76f) / .24f))
-    }
-    val colors = if (island) arrayOf(Color(0xFFFF421E), Color(0xFF009CFF), Color(0xFFFFF5C8))
-        else arrayOf(Color(0xFFCCE2FF), Color(0xFFFFDAAB), Color(0xFFF6FBFF))
-    val light = Array(3) { i ->
-        val color = colors[i]
-        Brush.horizontalGradient(
-            0f to Color.Transparent, .23f to color.copy(alpha = .35f), .5f to color,
-            .77f to color.copy(alpha = .35f), 1f to Color.Transparent, startX = -1f, endX = 1f,
-        )
-    }
-    val haze = arrayOf(Stroke(.044f), Stroke(.093f), Stroke(.16f))
-
-    onDrawBehind {
-        val f = frame()
-        val expansion = if (island) 0f else f.expansion
-        val t = f.seconds
-        val e = sqrt(f.level)
-        val r = if (island) min(size.width * .285f, size.height * .365f)
-            else size.minDimension * (.318f + .013f * sin(t * 3f) + .023f * e)
-        if (r <= 0f) return@onDrawBehind
-        val processing = if (island) ease((f.thinking - .04f) / .91f) else 0f
-        val entering = if (island) 1f - ease(f.reveal / .75f) else 0f
-        val k = maxOf(processing, entering)
-        val dy = maxOf(.57f * processing, .76f * entering)
-        val len = maxOf(1.12f * processing, .61f * entering)
-        val rad = 1f - dy + 4.75f * expansion
-        val unfold = expansion * (2f - expansion)
-        val extent = 1f + (size.width * .49f / r - 1f) * unfold
-        withTransform({ translate(center.x, center.y - dy * r); scale(r, r, Offset.Zero) }) {
-            val bounds = Size(2f * (rad + len), 2f * rad)
-            val origin = Offset(-rad-len, -rad)
-            val glass = 1f - ease((expansion - .04f) / .73f)
-            drawRoundRect(background, origin, bounds, CornerRadius(rad), alpha = glass)
-            val shine = glass * (1f - .71f * k)
-            drawRoundRect(rim, origin, bounds, CornerRadius(rad), alpha = .063f * shine, style = interior)
-            drawRoundRect(rim, origin, bounds, CornerRadius(rad), alpha = .10f * shine, style = ringGlow)
-            drawRoundRect(rim, origin, bounds, CornerRadius(rad), alpha = .71f * shine, style = stroke)
-            val opacity = 1f - ease(k / .56f)
-            scale(extent, .28f + .24f * e, Offset.Zero) {
-                drawCircle(bloom, 1f, Offset.Zero, alpha = .84f * opacity)
-            }
-            if (opacity > 0f) scale(extent, 1f - .22f * unfold, Offset.Zero) {
-                val phase = if (island) t * 4.8f + .51f * sin(2f * t)
-                    else t * 3.86f - .54f + .18f * sin(3f * t) + (t - 1.78f).coerceAtLeast(0f) * 1.97f
-                val height = .128f + .017f * e + unfold * (.077f + .279f * e)
-                for (j in falloff.indices) {
-                    val x = j / 48f - 1f
-                    val env = falloff[j]
-                    if (island) {
-                        val mid = (.105f + .04f * e) * env * sin(phase + 2.6f * x)
-                        val bend = (.025f + .118f * e) * env * sin(phase * .86f - 3.3f * x)
-                        layers[0][j] = mid + bend
-                        layers[1][j] = mid - bend
-                        layers[2][j] = mid
-                    } else {
-                        layers[0][j] = env * height * sin(phase + 2.84f * x)
-                        layers[1][j] = env * height * sin(phase + 1.48f + 3.36f * x)
-                        layers[2][j] = env * height * sin(phase - 1.64f - 2.2f * x)
-                    }
-                }
-                for (i in wave.indices) {
-                    val path = wave[i]
-                    path.rewind()
-                    path.moveTo(-1f, 0f)
-                    for (j in 1..96) path.lineTo(j / 48f - 1f, layers[i][j])
-                    if (island) {
-                        for (j in haze.indices) {
-                            drawPath(path, light[i], alpha = opacity * (.52f - .16f * j),
-                                style = haze[j], blendMode = BlendMode.Plus)
-                        }
-                    } else {
-                        for (j in 95 downTo 0) path.lineTo(j / 48f - 1f, layers[(i + 1) % 3][j])
-                        path.close()
-                        val alpha = if (i == 0) .89f else .25f
-                        drawPath(path, light[i], alpha = alpha, blendMode = BlendMode.Plus)
-                        drawPath(path, light[i], alpha = .19f, style = haze[0], blendMode = BlendMode.Plus)
-                    }
-                }
-            }
-            if (processing > .48f) {
-                for (i in 0..5) {
-                    val a = i * (PI.toFloat() / 3f) + f.seconds * 3.35f
-                    drawCircle(Color.White, .07f, Offset(.193f * cos(a) - len, .193f * sin(a)),
-                        alpha = ease((processing - .48f) / .45f))
-                }
-            }
+            drawCircle(Color.White, 1f, Offset.Zero, style = stroke, alpha = .26f)
         }
     }
 }

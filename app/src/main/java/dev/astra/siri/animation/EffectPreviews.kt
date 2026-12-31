@@ -24,18 +24,20 @@ private fun Processing() = ContactSheet(SiriFrame(3.86f, .025f, 1f))
 @Composable
 private fun Compatibility() = ContactSheet(SiriFrame(1.06f, .72f), true)
 
-@Preview(name = "Optical timeline", widthDp = 860, heightDp = 580)
+@Preview(name = "Optical timeline", widthDp = 960, heightDp = 680)
 @Composable
 private fun Timeline() {
     Column(Modifier.fillMaxSize().background(Color(0xFF07080C))) {
-        for (style in listOf(SiriStyle.Orb, SiriStyle.Island, SiriStyle.Pearl)) {
+        for (style in listOf(SiriStyle.Orb, SiriStyle.Edge, SiriStyle.Island, SiriStyle.Pearl)) {
             Row(Modifier.weight(1f)) {
-                for (t in listOf(.02f, .91f, 1.75f, 2.57f, 3.83f)) {
+                for (t in listOf(.09f, .24f, .91f, 1.76f, 2.57f, 3.89f)) {
                     val frame = SiriFrame(
                         t, DemoSpeech.level(t), DemoSpeech.thinking(t),
                         expansion = ease((t - 1.7f) / .2f), reveal = (t / .54f).normalized(),
                     )
-                    SiriVisualizer(style, Modifier.weight(1f).fillMaxSize()) { frame }
+                    val cell = Modifier.weight(1f).fillMaxSize()
+                    val bounds = if (style == SiriStyle.Edge) cell.padding(25.dp, 4.dp) else cell
+                    SiriVisualizer(style, bounds, 16.dp) { frame }
                 }
             }
         }

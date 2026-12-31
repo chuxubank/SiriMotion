@@ -35,8 +35,8 @@ private fun Modifier.shaderEffect(
         val source = when (style) {
             SiriStyle.Orb -> ORB_SHADER
             SiriStyle.Edge -> EDGE_SHADER
-            SiriStyle.Island -> GLASS + ISLAND_SHADER
-            SiriStyle.Pearl -> GLASS + PEARL_SHADER
+            SiriStyle.Island -> ISLAND_SHADER
+            SiriStyle.Pearl -> PEARL_SHADER
             else -> error("Not an optical effect")
         }
         try {
@@ -47,6 +47,14 @@ private fun Modifier.shaderEffect(
         }
     } ?: return null
     val brush = remember(shader) { ShaderBrush(shader) }
+    val orb = remember(style) { if (style == SiriStyle.Orb) OrbMotion() else null }
+    val lens = remember(style) {
+        when (style) {
+            SiriStyle.Island -> LensMotion(island = true)
+            SiriStyle.Pearl -> LensMotion(island = false)
+            else -> null
+        }
+    }
     return drawWithCache {
         shader.setFloatUniform("bounds", size.width, size.height)
         if (style == SiriStyle.Edge) {
@@ -54,6 +62,20 @@ private fun Modifier.shaderEffect(
         }
         onDrawBehind {
             val f = frame()
+            if (orb != null) {
+                orb.update(f)
+                shader.setFloatUniform("lights", orb.lights)
+                shader.setFloatUniform("rose", orb.rose)
+                shader.setFloatUniform("mint", orb.mint)
+                shader.setFloatUniform("azure", orb.azure)
+                shader.setFloatUniform("focus", orb.focus)
+            }
+            if (lens != null) {
+                lens.update(f, size.width, size.height)
+                shader.setFloatUniform("lens", lens.radius, lens.stem, lens.rise, lens.glass)
+                shader.setFloatUniform("ray", lens.span, lens.height, lens.phase, lens.amplitude)
+                if (style == SiriStyle.Island) shader.setFloatUniform("beads", lens.beads)
+            }
             val transition = if (style == SiriStyle.Pearl) f.expansion else f.reveal
             shader.setFloatUniform("motion", f.seconds, f.level, f.thinking, transition)
             drawRect(brush)
@@ -70,52 +92,5 @@ float saturate1(float a) { return clamp(a, 0., 1.); }
 float2 turn(float2 p, float a) {
     float c = cos(a), s = sin(a);
     return float2(c*p.x - s*p.y, s*p.x + c*p.y);
-}
-"""
-
-// Positive distance is inside the rounded screen. The colored film, narrow line
-// and much wider falloff share a contour, including through the four corners.
-internal const val EDGE_SHADER = """
-uniform float radius;
-
-float3 spectrum(float v) {
-    float3 c = mix(float3(.055,.66,1.),float3(.17,.40,1.),smoothstep(.04,.26,v));
-    c = mix(c,float3(.69,.32,1.),smoothstep(.25,.48,v));
-    c = mix(c,float3(1.,.24,.59),smoothstep(.47,.68,v));
-    c = mix(c,float3(1.,.35,.18),smoothstep(.68,.88,v));
-    return mix(c,float3(1.,.76,.20),smoothstep(.88,1.06,v));
-}
-
-half4 main(float2 xy) {
-    float2 p = xy - .5*bounds;
-    float base = min(bounds.x,bounds.y);
-    float2 b = abs(p) - .5*bounds + radius;
-    float d = radius - length(max(b,0.)) - min(max(b.x,b.y),0.);
-    if (d > .15*base || d < -1.) return half4(0.);
-    float t = motion.x;
-    float e = motion.y;
-    float2 uv = 2.*p/bounds;
-    float a = atan(uv.y,uv.x);
-    float drift = t*.82 + .23*sin(t*1.61);
-    float hue = .52 + .39*sin(2.*a - drift + .28*sin(3.*a+t*.96))
-                     + .17*sin(3.*a-t*1.35+.45) + .06*cos(5.*a+1.29*t);
-    float lobe = .51+.27*cos(4.*a+2.75*t)+.22*sin(7.*a-3.45*t);
-    float ripple = .5+.5*sin(11.*a+t*5.+sin(4.*a-2.*t));
-    float pulse = .30+.47*lobe+e*(.46+.91*lobe+.26*ripple);
-    float band = max(1.1,base*(.0021+.008*pulse));
-    float x = max(0.,d);
-    float core = exp(-sq(x/band)*.70);
-    float glow = exp(-x/(base*(.009+.013*pulse)));
-    float mist = exp(-sq(x/(base*(.021+.032*pulse))));
-    float3 col = spectrum(hue+.047*glow);
-    float3 light = mix(col,float3(1.),.19*core+.29*exp(-x/(.19*band)));
-    float alpha = saturate1(.52*core + .50*glow + .215*mist) * smoothstep(-.55,.55,d);
-    alpha *= 1.-smoothstep(.1,.15,x/base);
-    // Follow the wake from the side key outward on activation.
-    float distance = abs(atan(uv.y+.29,uv.x));
-    float sweep = motion.w*3.62;
-    float reveal = 1.-smoothstep(sweep-.42,sweep+.07,distance);
-    alpha *= reveal*(1.-.16*motion.z);
-    return half4(light*alpha,alpha);
 }
 """

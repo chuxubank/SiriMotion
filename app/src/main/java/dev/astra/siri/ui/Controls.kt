@@ -126,9 +126,10 @@ internal fun StyleBar(selected: SiriStyle, select: (SiriStyle) -> Unit) {
                         .background(surface, shape).border(1.45.dp, outline, shape).clip(shape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    val wave = style in SiriStyle.Monochrome..SiriStyle.Ribbon || style == SiriStyle.Pearl
+                    val wave = style in SiriStyle.Monochrome..SiriStyle.Ribbon
                     val effect = when {
                         wave -> Modifier.graphicsLayer { scaleY = 2.75f }.fillMaxWidth(.93f).aspectRatio(1f)
+                        style == SiriStyle.Pearl -> Modifier.fillMaxWidth(.96f).aspectRatio(1.9f)
                         style == SiriStyle.Edge -> Modifier.fillMaxWidth(.60f).aspectRatio(.8f)
                         style == SiriStyle.Island -> Modifier.graphicsLayer { scaleX = 1.26f; scaleY = 1.26f }
                             .fillMaxWidth().aspectRatio(1f)

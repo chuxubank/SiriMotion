@@ -5,7 +5,6 @@ import android.view.RoundedCorner
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -49,8 +48,16 @@ internal fun Backdrop(style: SiriStyle, immersive: Boolean) {
                 SiriStyle.Pearl -> Color(0xFF616475) to Color(0xFF75695A)
             }
             val colorful = immersive && item != SiriStyle.Microphone && item != SiriStyle.Pearl
-            val opacity = if (colorful) .46f else .105f
-            val y = if (colorful) .6f else .4f
+            val opacity = when {
+                item == SiriStyle.Pearl -> .02f
+                colorful -> .46f
+                else -> .105f
+            }
+            val y = when {
+                item == SiriStyle.Island && immersive -> .18f
+                colorful -> .6f
+                else -> .4f
+            }
             val r = size.minDimension * if (colorful) 1.35f else .84f
             val a = Brush.radialGradient(listOf(hues.first, Color.Transparent),
                 Offset(size.width * .28f, size.height * y), r)
@@ -65,28 +72,49 @@ internal fun Backdrop(style: SiriStyle, immersive: Boolean) {
 }
 
 @Composable
-internal fun EdgeLighting(playing: Boolean, frame: () -> SiriFrame) {
+internal fun EdgeLighting(frame: () -> SiriFrame) {
     val view = LocalView.current
     val radius = if (Build.VERSION.SDK_INT >= 31) {
         view.rootWindowInsets?.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT)?.radius ?: 0
     } else 0
     val corner = if (radius == 0) 40.dp else with(LocalDensity.current) { radius.toDp() }
-    // Start a new side-key reveal when entering this style without resetting the voice.
-    val reveal = remember { Animatable(0f) }
-    LaunchedEffect(reveal, playing) {
-        if (playing) reveal.animateTo(1f, tween(545, easing = LinearEasing))
-        else reveal.snapTo(1f)
-    }
-    SiriVisualizer(SiriStyle.Edge, Modifier.fillMaxSize(), corner) {
-        val f = frame()
-        if (reveal.value == 1f && f.reveal == 1f) f else f.copy(reveal = reveal.value)
-    }
+    SiriVisualizer(SiriStyle.Edge, Modifier.fillMaxSize(), corner, frame)
 }
 
 @Composable
 internal fun BoxScope.OriginalPosition(style: SiriStyle, frame: () -> SiriFrame) {
     val window = LocalWindowInfo.current.containerSize
     val shortSide = with(LocalDensity.current) { min(window.width, window.height).toDp() }.coerceAtMost(510.dp)
+    when (style) {
+        SiriStyle.Island -> {
+            // The lens is 38% of the screen width, with the upper edge pinned
+            // just below the top of the display in both capsule states.
+            SiriVisualizer(
+                style, Modifier.align(Alignment.TopCenter)
+                    .size(shortSide * .60f, shortSide * .39f)
+                    .graphicsLayer { translationY = -size.height * .071f },
+                frame = frame,
+            )
+            return
+        }
+        SiriStyle.Orb -> {
+            SiriVisualizer(
+                style, Modifier.align(Alignment.BottomCenter)
+                    .padding(bottom = shortSide * .005f).size(shortSide * .43f),
+                frame = frame,
+            )
+            return
+        }
+        SiriStyle.Edge -> return
+        SiriStyle.Pearl -> {
+            SiriVisualizer(
+                style, Modifier.align(Alignment.Center).size(shortSide * .63f, shortSide * .37f),
+                frame = frame,
+            )
+            return
+        }
+        else -> Unit
+    }
     val start = remember(style) { Animatable(0f) }
     LaunchedEffect(start) {
         start.animateTo(1f, tween(350, easing = FastOutSlowInEasing))
@@ -112,24 +140,6 @@ internal fun BoxScope.OriginalPosition(style: SiriStyle, frame: () -> SiriFrame)
                     }
                 }, contentAlignment = Alignment.Center,
         ) { SiriVisualizer(style, Modifier.size(shortSide * .30f).then(enter), frame = frame) }
-        SiriStyle.Island -> SiriVisualizer(
-            style,
-            Modifier.align(Alignment.TopCenter).padding(top = 6.dp)
-                .size(shortSide * .68f, shortSide * .53f)
-                .graphicsLayer { translationY = -size.height * .105f },
-        ) {
-            val f = frame()
-            if (start.value == 1f) f else f.copy(reveal = start.value)
-        }
-        SiriStyle.Orb -> SiriVisualizer(
-            style,
-            Modifier.align(Alignment.BottomCenter).size(shortSide * .41f).then(enter), frame = frame,
-        )
-        SiriStyle.Edge -> Unit
-        SiriStyle.Pearl -> SiriVisualizer(
-            style, Modifier.align(Alignment.Center).size(shortSide, shortSide * .60f).then(enter),
-            frame = frame,
-        )
         else -> SiriVisualizer(
             style,
             Modifier.align(Alignment.BottomCenter)
