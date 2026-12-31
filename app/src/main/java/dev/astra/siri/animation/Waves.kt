@@ -78,8 +78,6 @@ internal fun monochromeContour(y: FloatArray, time: Float, height: Float) {
     }
 }
 
-private fun waveAlpha(f: SiriFrame) = 1f - ease((f.thinking - .37f) / .41f)
-
 private fun samples(width: Float) = (width / 2f).toInt().coerceIn(80, 480)
 
 internal fun Modifier.coloredWaves(style: SiriStyle, frame: () -> SiriFrame) = drawWithCache {
@@ -103,13 +101,14 @@ internal fun Modifier.coloredWaves(style: SiriStyle, frame: () -> SiriFrame) = d
 
     onDrawBehind {
         val f = frame()
-        val opacity = waveAlpha(f)
+        val progress = button.progress(f)
+        val opacity = 1f - ease((progress - .37f) / .41f)
         button.paint(this, f)
         if (opacity == 0f) return@onDrawBehind
         val t = f.seconds
         val energy = sqrt(f.level)
         val height = maxHeight * (.068f + .932f * energy)
-        val fold = 1f - f.thinking * .88f
+        val fold = 1f - progress * .88f
         val left = width * (1f - fold) / 2f
         val span = width * fold
         drawLine(baseline, Offset(left, axis), Offset(left + span, axis),

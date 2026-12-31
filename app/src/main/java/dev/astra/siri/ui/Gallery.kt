@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.astra.siri.animation.SiriFrame
@@ -48,6 +49,10 @@ import dev.astra.siri.animation.SiriStyle
 import dev.astra.siri.animation.SiriVisualizer
 import dev.astra.siri.animation.rememberSiriFrame
 import kotlin.math.abs
+
+private enum class ControlSize(val titleGap: Dp, val playbackGap: Dp, val bottomGap: Dp) {
+    Tight(6.dp, 8.dp, 0.dp), Compact(12.dp, 18.dp, 10.dp), Regular(27.dp, 42.dp, 28.dp)
+}
 
 @Composable
 internal fun Gallery(
@@ -63,8 +68,15 @@ internal fun Gallery(
     val speed = rememberSliderState(value = 1f, steps = 6, trackRange = .25f..2f)
     val gain = rememberSliderState(value = 1f, trackRange = 0f..2f)
     var replay by rememberSaveable { mutableIntStateOf(0) }
+    val hasPhases = amplitude == null && (selected == SiriStyle.Orb || selected == SiriStyle.Ribbon)
+    var phase by rememberSaveable(selected, amplitude != null) { mutableStateOf(DemoPhase.Auto) }
+    val preview = phase.takeIf { hasPhases && it != DemoPhase.Auto }
     val frame = key(replay) {
-        rememberSiriFrame(amplitude, playing = playing, speed = speed.value, gain = gain.value)
+        rememberSiriFrame(
+            amplitude, playing = playing, speed = speed.value, gain = gain.value,
+            thinking = preview?.let { it == DemoPhase.Thinking },
+            responding = preview?.let { it == DemoPhase.Responding },
+        )
     }
     // A newly selected optical demo should include its entrance. Paused
     // comparisons and live input keep their existing sample and audio filter.
@@ -90,8 +102,13 @@ internal fun Gallery(
     val currentStep by rememberUpdatedState(step)
     BackHandler(immersive, onToggleImmersive)
     val window = LocalWindowInfo.current.containerSize
-    val short = with(LocalDensity.current) { window.height.toDp() < 675.dp }
+    val height = with(LocalDensity.current) { window.height.toDp() }
     val horizontal = window.width > window.height && window.width > with(LocalDensity.current) { 470.dp.toPx() }
+    val controlsSize = when {
+        horizontal && height < 360.dp -> ControlSize.Tight
+        height < 675.dp -> ControlSize.Compact
+        else -> ControlSize.Regular
+    }
     val stageModifier = Modifier.fillMaxSize().clickable(
         interactionSource = null, indication = null, role = Role.Button,
         onClickLabel = if (immersive) "返回控制界面" else "原位预览", onClick = onToggleImmersive,
@@ -123,10 +140,13 @@ internal fun Gallery(
                 Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Header(onAdjust = { adjusting = true }, onExpand = onToggleImmersive)
+                Header(
+                    onAdjust = { adjusting = true }, onExpand = onToggleImmersive,
+                    tight = controlsSize == ControlSize.Tight,
+                )
                 val controls: @Composable () -> Unit = {
                     EffectControls(
-                        selected, playing, amplitude != null, short, step, select,
+                        selected, playing, amplitude != null, controlsSize, preview, step, select,
                         onChangeSource, onTogglePlayback, level = { frame.value.level },
                     )
                 }
@@ -147,12 +167,19 @@ internal fun Gallery(
                     }
                     controls()
                 }
-                Spacer(Modifier.height(if (short) 10.dp else 28.dp))
+                Spacer(Modifier.height(controlsSize.bottomGap))
             }
         }
         if (adjusting) {
             Settings(
                 speed = speed, gain = gain,
+                phase = phase.takeIf { hasPhases },
+                onPhase = {
+                    phase = it
+                    if (!playing) onTogglePlayback()
+                    adjusting = false
+                },
+                onReset = { phase = DemoPhase.Auto },
                 onDismiss = { adjusting = false },
                 onReplay = {
                     replay++
@@ -187,13 +214,15 @@ private fun EffectControls(
     selected: SiriStyle,
     playing: Boolean,
     mic: Boolean,
-    compact: Boolean,
+    size: ControlSize,
+    preview: DemoPhase?,
     step: (Int) -> Unit,
     select: (SiriStyle) -> Unit,
     onChangeSource: (Boolean) -> Unit,
     onTogglePlayback: () -> Unit,
     level: () -> Float,
 ) {
+    val compact = size != ControlSize.Regular
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
             Modifier.widthIn(max = 378.dp).fillMaxWidth().padding(horizontal = if (compact) 8.dp else 22.dp),
@@ -205,13 +234,14 @@ private fun EffectControls(
                 Text(selected.title, fontSize = if (compact) 21.sp else 24.sp, fontWeight = FontWeight.SemiBold,
                     color = Color.White, letterSpacing = .5.sp, maxLines = 1)
                 Spacer(Modifier.height(5.dp))
-                Text(selected.version, color = Color(0xFFA4A5B1), fontSize = 15.sp, maxLines = 1)
+                Text(if (preview == null) selected.version else "${selected.version} · ${preview.label}",
+                    color = Color(0xFFA4A5B1), fontSize = 15.sp, maxLines = 1)
             }
             RoundButton(Symbol.After, "下一款", { step(1) }, false)
         }
-        Spacer(Modifier.height(if (compact) 12.dp else 27.dp))
+        Spacer(Modifier.height(size.titleGap))
         StyleBar(selected, select)
-        Spacer(Modifier.height(if (compact) 18.dp else 42.dp))
+        Spacer(Modifier.height(size.playbackGap))
         PlaybackBar(mic, playing, onChangeSource, onTogglePlayback, level, compact)
     }
 }

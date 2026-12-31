@@ -50,14 +50,14 @@ half4 main(float2 xy) {
     float4 side = max(float4(-u.y,u.x,u.y,-u.x),0.);
     float4 w = side*side;
     float3 pool = (lights[0]*w.x + lights[1]*w.y + lights[2]*w.z + lights[3]*w.w)/max(.06,r2);
-    float2 sun = turn(p,t*2.56-.51+.93*sin(t*3.9));
+    float2 sun = turn(p,t*2.20-.51+.34*sin(t*3.1));
     float shine = sq(saturate1(.64*sun.x+.88*sun.y));
     float dark = smoothstep(.15,.98,-sun.y*.88+sun.x*.48);
     pool *= 1.01-.32*dark;
     float edge = exp(-max(0.,1.-r)*31.);
     float3 rim = saturate1(.19+shine) * (.61+.45*pool);
     float halo = exp(-sq(max(0.,r-1.)*4.8))*(1.-smoothstep(1.03,1.48,r));
-    float4 outer = float4((pool*.18+.092*shine)*power,.38)*halo;
+    float4 outer = float4((pool*.18+.092*shine)*power,.38)*halo*motion.z;
     if (r > 1.+aa) return half4(outer);
     float3 color = mix(float3(.093,.081,.13),pool,.17+.83*smoothstep(.02,.95,r));
     float shadow = smoothstep(-.47,.56,sun.x*.84-sun.y*.43-.31*cos(t*4.62));
@@ -65,7 +65,8 @@ half4 main(float2 xy) {
     color += pool*(.11*edge+.09*(1.-z));
     color += rim*(.79*edge+.17*(1.-z));
     color += shine*(.073+.052*power);
-    float2 q = p*(1.-.088*z) - .25*focus.xy;
+    color *= motion.z;
+    float2 q = p*(1.-.088*z)/motion.y - .25*focus.xy;
     q = turn(q,.23*z*sin(t*3.));
     q *= 1.+.083*dot(p,turn(float2(.8,.6),t*3.));
     q.y += .145*sq(q.x)*sin(3.57*t);
@@ -83,7 +84,8 @@ half4 main(float2 xy) {
 
     // Broad light transmitted through the sheets, with a much smaller white
     // reflection. Keep the shaded side dark when the focus swings off-axis.
-    float2 f = turn(p - focus.xy,spin*.84);
+    float2 f = turn(p - focus.xy,spin*.84)/motion.y;
+    f *= 1. + motion.w*(.27-.38*power);
     float light = dot(f,f*float2(1.09,.91));
     float3 tint = mix(float3(1.,.59,.69),float3(.35,.93,1.),smoothstep(-.58,.42,f.x+.38*f.y));
     color += (.49*power+.028)*exp(-light/.225)*(.3+.7*tint);

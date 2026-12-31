@@ -59,6 +59,44 @@ class OpticalTest {
         assertTrue(full.pixel(.5f, .5f).red > .58f)
     }
 
+    @Test fun orbSeparatesIntoSixDiscsAndAnswersInsideASmallerShell() {
+        mount(SiriStyle.Orb)
+        val listening = capture(SiriFrame(3.94f, .85f))
+        val thinking = capture(SiriFrame(3.94f, 0f, thinking = 1f))
+        val answering = capture(SiriFrame(3.94f, .85f, responding = 1f))
+        val quiet = capture(SiriFrame(3.94f, 0f, responding = 1f))
+        assertTrue(thinking.pixel(.5f, .5f).red < .22f)
+        assertTrue(answering.pixel(.5f, .5f).red > .72f)
+        assertEquals(quiet.pixel(.01f, .01f), answering.pixel(.5f, .135f))
+        assertTrue(listening.pixel(.5f, .135f) != quiet.pixel(.01f, .01f))
+        val ring = BooleanArray(720) { i ->
+            val angle = 2.0 * PI * i / 720
+            // Probe a thin annulus so a nearly edge-on disc still registers.
+            (150..165).any { r ->
+                thinking.pixel(.5f + r * .001f * cos(angle).toFloat(),
+                    .5f + r * .001f * sin(angle).toFloat()).red > .7f
+            }
+        }
+        assertEquals(6, ring.indices.count { ring[it] && !ring[(it + 1) % ring.size] })
+        fun brightArea(map: PixelMap) = (30..70).sumOf { y ->
+            (30..70).count { x -> map.pixel(x * .01f, y * .01f).red > .8f }
+        }
+        assertTrue(brightArea(answering) > brightArea(quiet) + 20)
+    }
+
+    @Test fun ribbonKeepsTheEarlyOrbVisibleThroughTheReply() {
+        mount(SiriStyle.Ribbon)
+        val listening = capture(SiriFrame(1.2f, .83f))
+        val waiting = capture(SiriFrame(3.8f, 0f, thinking = 1f))
+        val answering = capture(SiriFrame(5.4f, .83f, responding = 1f))
+        val blank = listening.pixel(.05f, .05f)
+        assertTrue(listening.pixel(.27f, .5f) != blank)
+        for (map in listOf(waiting, answering)) {
+            assertEquals(blank, map.pixel(.27f, .5f))
+            assertTrue(map.pixel(.5f, .5f).red > .7f)
+        }
+    }
+
     @Test fun edgeStartsAtTheKeyAndLeavesTheCenterTransparent() {
         mount(SiriStyle.Edge)
         val first = capture(SiriFrame(.06f, .06f, reveal = .11f))

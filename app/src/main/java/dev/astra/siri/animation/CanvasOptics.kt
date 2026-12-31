@@ -1,5 +1,6 @@
 package dev.astra.siri.animation
 
+import android.animation.ValueAnimator
 import android.graphics.Matrix
 import android.graphics.SweepGradient
 import androidx.compose.ui.Modifier
@@ -8,12 +9,14 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -151,25 +154,33 @@ private fun Modifier.canvasOrb(frame: () -> SiriFrame) = drawWithCache {
     }
     onDrawBehind {
         val f = frame()
-        orb.update(f)
+        orb.update(f, reducedMotion = !ValueAnimator.areAnimatorsEnabled())
         val r = size.minDimension * orb.scale
         if (r < .3f) return@onDrawBehind
-        val t = f.seconds
+        if (orb.discOpacity == 1f) {
+            drawThinkingOrb(orb)
+            return@onDrawBehind
+        }
+        val t = orb.lightTime
+        val visible = 1f - orb.discOpacity
+        val collapse = orb.sheetScale
         val power = orb.focus[2]
-        val pos = ((t % OrbMotion.PERIOD + OrbMotion.PERIOD) % OrbMotion.PERIOD) *
-            environment.size / OrbMotion.PERIOD
+        val pos = orb.phase * environment.size
         val current = pos.toInt().coerceAtMost(environment.lastIndex)
         withTransform({ translate(center.x, center.y); scale(r, r, Offset.Zero) }) {
-            drawCircle(halo, 1.28f, Offset.Zero, alpha = .42f * power)
+            drawCircle(halo, 1.28f, Offset.Zero, alpha = .42f * power * visible * orb.shellLight)
             rotate(-15f * sin(t * 4.6f) + 9.74f * cos(t * 2.3f), Offset.Zero) {
-                drawCircle(environment[current], 1f, Offset.Zero)
-                drawCircle(environment[(current + 1) % environment.size], 1f, Offset.Zero, pos - current)
+                drawCircle(environment[current], 1f, Offset.Zero, visible)
+                drawCircle(environment[(current + 1) % environment.size], 1f, Offset.Zero, (pos - current) * visible)
             }
-            drawCircle(shade, 1f, Offset.Zero)
-            rotate(-146.68f * t + 29f - 53f * sin(3.9f * t), Offset.Zero) {
-                drawCircle(glint, 1f, Offset.Zero, alpha = .53f, blendMode = BlendMode.Screen)
+            drawCircle(shade, 1f, Offset.Zero, visible)
+            rotate(-126f * t + 29f - 19.48f * sin(3.1f * t), Offset.Zero) {
+                drawCircle(glint, 1f, Offset.Zero, alpha = .53f * visible, blendMode = BlendMode.Screen)
             }
-            clipPath(disk) {
+            if (orb.shellLight < 1f) {
+                drawCircle(Color(0xFF090A15), 1f, Offset.Zero, (1f - orb.shellLight) * visible)
+            }
+            withTransform({ clipPath(disk); scale(collapse, collapse, Offset.Zero) }) {
                 for (i in facets.indices) {
                     val pose = facets[i]
                     sheet.rewind()
@@ -183,23 +194,40 @@ private fun Modifier.canvasOrb(frame: () -> SiriFrame) = drawWithCache {
                     sheet.close()
                     val tilt = kotlin.math.atan2(pose[1], pose[0]) * (180f / PI.toFloat())
                     rotate(-tilt, Offset.Zero) {
-                        drawPath(sheet, gradients[i], alpha = .61f + .26f * power, blendMode = BlendMode.Plus)
+                        drawPath(sheet, gradients[i], alpha = (.61f + .26f * power) * visible, blendMode = BlendMode.Plus)
                     }
                 }
                 rotate(-115f * t - 129f + 7f * sin(t * 5f), Offset.Zero) {
-                    drawPath(flare, Color(0x5BAAFBFF), blendMode = BlendMode.Plus)
+                    drawPath(flare, Color(0x5BAAFBFF), alpha = visible, blendMode = BlendMode.Plus)
                     rotate(-143f - 39f * sin(t * 4.1f), Offset.Zero) {
-                        drawPath(flare, Color(0x4178CEEF), blendMode = BlendMode.Plus)
+                        drawPath(flare, Color(0x4178CEEF), alpha = visible, blendMode = BlendMode.Plus)
                     }
                 }
                 translate(orb.focus[0], orb.focus[1]) {
-                    val zoom = .22f + .59f * power
+                    val zoom = (.22f + .59f * power) / (1f + orb.reply * (.27f - .38f * power))
                     scale(zoom, zoom, Offset.Zero) {
-                        drawCircle(focus, 1f, Offset.Zero, blendMode = BlendMode.Plus)
+                        drawCircle(focus, 1f, Offset.Zero, alpha = visible, blendMode = BlendMode.Plus)
                     }
                 }
             }
-            drawCircle(Color.White, 1f, Offset.Zero, style = stroke, alpha = .26f)
+            drawCircle(Color.White, 1f, Offset.Zero, style = stroke, alpha = .26f * visible * orb.shellLight)
+        }
+        drawThinkingOrb(orb)
+    }
+}
+
+/** Both renderers use the same six projected ovals over a translucent shell. */
+internal fun DrawScope.drawThinkingOrb(orb: OrbMotion) {
+    val opacity = orb.discOpacity
+    val radius = size.minDimension * orb.scale
+    if (opacity <= 0f || radius < .3f) return
+    drawCircle(Color(0xB51B1C25), radius, center, opacity)
+    for (disc in orb.discs) {
+        val point = center + Offset(disc.x, disc.y) * radius
+        val a = disc.major * radius
+        val b = (disc.minor * radius).coerceAtLeast(.5f)
+        rotate(disc.angle, point) {
+            drawOval(Color(0xFFF4FCFF), point - Offset(a, b), Size(2f * a, 2f * b), opacity)
         }
     }
 }

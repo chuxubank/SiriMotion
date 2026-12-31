@@ -29,7 +29,8 @@ private val motionSaver = Saver<VoiceMotion, DoubleArray>(
 /**
  * Size this component using [modifier]. A null [amplitude] plays a silent
  * demonstration. A provider supplies a real 0..1 level without recomposition.
- * Toggle [thinking] explicitly when using your own speech recognizer.
+ * Toggle [thinking] while waiting and [responding] during speech playback.
+ * Either flag switches off automatic demo state changes. Thinking takes precedence.
  */
 @Composable
 fun SiriAnimation(
@@ -41,8 +42,9 @@ fun SiriAnimation(
     speed: Float = 1f,
     cornerRadius: Dp = 40.dp,
     gain: Float = 1f,
+    responding: Boolean? = null,
 ) {
-    val frame = rememberSiriFrame(amplitude, thinking, playing, speed, gain)
+    val frame = rememberSiriFrame(amplitude, thinking, playing, speed, gain, responding)
     SiriVisualizer(style, modifier, cornerRadius) { frame.value }
 }
 
@@ -54,6 +56,7 @@ fun rememberSiriFrame(
     playing: Boolean = true,
     speed: Float = 1f,
     gain: Float = 1f,
+    responding: Boolean? = null,
 ): State<SiriFrame> {
     val inspecting = LocalInspectionMode.current
     val motion = rememberSaveable(saver = motionSaver) { VoiceMotion() }
@@ -68,6 +71,7 @@ fun rememberSiriFrame(
     val source by rememberUpdatedState(amplitude)
     val rate by rememberUpdatedState(speed)
     val process by rememberUpdatedState(thinking)
+    val reply by rememberUpdatedState(responding)
     val sensitivity by rememberUpdatedState(gain)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     if (playing && !inspecting) {
@@ -78,7 +82,7 @@ fun rememberSiriFrame(
                     withFrameNanos { time ->
                         val dt = (time - last) * 1e-9f
                         last = time
-                        frame.value = motion.step(dt, rate, source?.invoke(), process, sensitivity)
+                        frame.value = motion.step(dt, rate, source?.invoke(), process, sensitivity, reply)
                     }
                 }
             }

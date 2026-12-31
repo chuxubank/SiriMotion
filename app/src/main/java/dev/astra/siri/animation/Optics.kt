@@ -1,5 +1,6 @@
 package dev.astra.siri.animation
 
+import android.animation.ValueAnimator
 import android.graphics.RuntimeShader
 import android.os.Build
 import android.util.Log
@@ -63,12 +64,18 @@ private fun Modifier.shaderEffect(
         onDrawBehind {
             val f = frame()
             if (orb != null) {
-                orb.update(f)
-                shader.setFloatUniform("lights", orb.lights)
-                shader.setFloatUniform("rose", orb.rose)
-                shader.setFloatUniform("mint", orb.mint)
-                shader.setFloatUniform("azure", orb.azure)
-                shader.setFloatUniform("focus", orb.focus)
+                orb.update(f, reducedMotion = !ValueAnimator.areAnimatorsEnabled())
+                if (orb.discOpacity < 1f) {
+                    shader.setFloatUniform("lights", orb.lights)
+                    shader.setFloatUniform("rose", orb.rose)
+                    shader.setFloatUniform("mint", orb.mint)
+                    shader.setFloatUniform("azure", orb.azure)
+                    shader.setFloatUniform("focus", orb.focus)
+                    shader.setFloatUniform("motion", orb.lightTime, orb.sheetScale, orb.shellLight, orb.reply)
+                    drawRect(brush, alpha = 1f - orb.discOpacity)
+                }
+                drawThinkingOrb(orb)
+                return@onDrawBehind
             }
             if (lens != null) {
                 lens.update(f, size.width, size.height)

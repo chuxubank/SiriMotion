@@ -1,6 +1,7 @@
 package dev.astra.siri.animation
 
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -21,16 +22,47 @@ internal class OrbMotion {
     val focus = FloatArray(4)
     var scale = 0f
         private set
+    var lightTime = 0f
+        private set
+    var phase = 0f
+        private set
+    var reply = 0f
+        private set
+    var discOpacity = 0f
+        private set
+    var sheetScale = 1f
+        private set
+    var shellLight = 1f
+        private set
+    val discs = Array(6) { Disc() }
 
-    fun update(f: SiriFrame) {
-        val t = f.seconds
+    fun update(f: SiriFrame, reducedMotion: Boolean = false) {
+        // Slow the moving reflections and the pose cycle together. The entrance,
+        // speech envelope and transition clock stay in real time.
+        val seconds = if (reducedMotion) 1.5f else f.seconds
+        lightTime = seconds * (3.6f / PERIOD)
+        val t = lightTime
         val energy = sqrt(f.level)
-        val remaining = 1f - (f.reveal / .62f).normalized()
+        val remaining = if (reducedMotion) 0f else 1f - (f.reveal / .62f).normalized()
         val enter = 1f - remaining * remaining * remaining
-        scale = (.303f + .084f * energy + .006f * sin(3.1f * t) - .014f * f.thinking) * enter
-        val phase = (t % PERIOD + PERIOD) % PERIOD * (poses.size / PERIOD)
-        val i = phase.toInt().coerceAtMost(poses.lastIndex)
-        val u = phase - i
+        val waiting = f.thinking
+        reply = minOf(1f - waiting, f.responding)
+        val compact = ease(waiting + reply)
+        val fold = ease((waiting - .11f) / .86f)
+        discOpacity = ease((waiting - .31f) / .51f)
+        // When the six discs overlap they briefly light the core, even before
+        // the first syllable. Derive it from state overlap so seeking is exact.
+        val joining = if (reducedMotion) 0f else ease((reply - .14f) / .68f) * ease(waiting / .25f)
+        sheetScale = 1f - .57f * fold - (.24f - .13f * energy) * reply + .10f * joining
+        shellLight = (1f - (.75f - .38f * energy) * reply + .24f * joining).normalized()
+        val listeningRadius = .298f + (if (reducedMotion) .018f else .085f) * energy + .005f * sin(3.1f * t)
+        val compactRadius = .214f + .014f * energy * reply
+        val pulse = if (fold > 0f) updateDiscs(seconds, fold, reducedMotion) else 0f
+        scale = (listeningRadius + compact * (compactRadius - listeningRadius) + .063f * pulse * fold) * enter
+        phase = ((seconds % PERIOD + PERIOD) % PERIOD) / PERIOD
+        val pose = phase * poses.size
+        val i = pose.toInt().coerceAtMost(poses.lastIndex)
+        val u = pose - i
         val a = poses[(i + poses.lastIndex) % poses.size]
         val b = poses[i]
         val c = poses[(i + 1) % poses.size]
@@ -49,9 +81,13 @@ internal class OrbMotion {
             out[2] = sample(offset + 1).coerceIn(.055f, .75f)
             out[3] = bow + .13f * sin(3.7f * t + offset)
         }
-        focus[0] = sample(0)
-        focus[1] = sample(1)
-        focus[2] = sample(2) * (.78f + .24f * energy) * (1f - .21f * f.thinking)
+        val offset = 1f - .94f * fold - .58f * reply
+        focus[0] = sample(0) * offset
+        focus[1] = sample(1) * offset
+        // The small speaking orb articulates syllables through the core.
+        val listeningPower = sample(2) * (.75f + .22f * energy)
+        val core = listeningPower + reply * (.45f + .76f * energy - listeningPower)
+        focus[2] = (core + .32f * fold + .72f * joining).coerceAtMost(1.45f)
         focus[3] = scale
         facet(rose, 3, -.12f + .23f * cos(3.1f * t))
         facet(mint, 5, -.09f - .24f * cos(3.3f * t))
@@ -59,8 +95,40 @@ internal class OrbMotion {
         for (j in lights.indices) lights[j] = sample(j + 9).normalized()
     }
 
+    /** Project six tilted discs into the plane of the lens. Units are sphere radii. */
+    class Disc {
+        var x = 0f
+        var y = 0f
+        var angle = 0f
+        var major = 0f
+        var minor = 0f
+    }
+
+    private fun updateDiscs(seconds: Float, fold: Float, reducedMotion: Boolean): Float {
+        // An expanding ring speeds up, then coasts as the shell contracts.
+        val cycle = (seconds - 3.94f) * (2f * PI.toFloat() / (PERIOD / 4f))
+        val pulse = .5f + .5f * cos(cycle)
+        if (discOpacity == 0f) return pulse
+        val orbit = cycle + .61f * sin(cycle)
+        val spread = if (reducedMotion) 1f else ease((fold - .16f) / .84f)
+        val distance = .57f * spread
+        for (i in discs.indices) {
+            val disc = discs[i]
+            val step = i * (2f * PI.toFloat() / discs.size)
+            val azimuth = orbit + step
+            val tilt = cycle + step * .5f - .15f * sin(cycle + 2f * step) + .41f
+            val tiltCosine = abs(cos(tilt))
+            disc.x = cos(azimuth) * distance
+            disc.y = sin(azimuth) * distance
+            disc.angle = (step + 1.27f * sin(tilt + step) - cycle * 1.5f) * (180f / PI.toFloat())
+            disc.major = .155f + .135f * (1f - spread)
+            disc.minor = disc.major * (.10f + .90f * tiltCosine * tiltCosine * tiltCosine)
+        }
+        return pulse
+    }
+
     companion object {
-        const val PERIOD = 3.6f
+        const val PERIOD = 7.2f
 
         // Focus x, y and power. Each pair is the tilt in degrees and projected
         // half-width of a sheet. The last four values light the N/E/S/W rim.

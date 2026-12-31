@@ -101,4 +101,34 @@ class VisualizerTest {
         compose.onNodeWithContentDescription("上一款").performClick()
         compose.onNodeWithText(SiriStyle.Pearl.version).assertIsDisplayed()
     }
+
+    @Test fun orbPreviewCanBePinnedAndResetsWhenSwitchingStyles() {
+        var playing by mutableStateOf(false)
+        compose.setContent { Gallery(playing, null, false, { playing = !playing }, {}, {}) }
+        fun settings() = compose.onNodeWithContentDescription("动画设置").performClick()
+        fun playPreview(label: String) {
+            // An active visualizer never idles. Drive its frame clock explicitly,
+            // verify the resumed preview, then pause it before opening the next sheet.
+            compose.mainClock.autoAdvance = false
+            compose.onNodeWithText(label).performClick()
+            compose.mainClock.advanceTimeBy(500)
+            compose.onNodeWithText("iOS 14 – 17 · $label").assertIsDisplayed()
+            compose.onNodeWithContentDescription("暂停").performClick()
+            compose.mainClock.advanceTimeByFrame()
+            compose.mainClock.autoAdvance = true
+        }
+        settings()
+        compose.onNodeWithText("自动").assertIsSelected()
+        playPreview("思考")
+        settings()
+        compose.onNodeWithText("思考").assertIsSelected()
+        playPreview("回答")
+        compose.onNodeWithContentDescription("上一款").performClick()
+        compose.onNodeWithText(SiriStyle.Ribbon.version).assertIsDisplayed()
+        settings()
+        compose.onNodeWithText("自动").assertIsSelected()
+        compose.onNodeWithContentDescription("关闭").performClick()
+        compose.onNodeWithContentDescription("下一款").performClick()
+        compose.onNodeWithText(SiriStyle.Orb.version).assertIsDisplayed()
+    }
 }

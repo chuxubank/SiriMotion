@@ -42,10 +42,48 @@ class VoiceMotionTest {
     }
 
     @Test fun invalidExternalKeyframesAreClampedBeforeDrawing() {
-        val invalid = SiriFrame(Float.NaN, 4f, -1f, Float.POSITIVE_INFINITY, -3f)
+        val invalid = SiriFrame(Float.NaN, 4f, -1f, Float.POSITIVE_INFINITY, -3f, Float.NaN)
         assertEquals(SiriFrame(0f, 1f, 0f, 0f, 0f), invalid.bounded())
+        assertEquals(1f, SiriFrame(0f, 0f, responding = 2f).bounded().responding, 0f)
         val valid = SiriFrame(3f, .6f)
         assertTrue(valid === valid.bounded())
+    }
+
+    @Test fun demoHandsOffDirectlyFromProcessingToReply() {
+        for (hz in listOf(30, 60, 90, 120)) {
+            val clock = VoiceMotion()
+            var sawProcessing = false
+            var sawReply = false
+            repeat(9 * hz) {
+                val f = clock.tick(step = 1f / hz)
+                assertTrue(f.thinking + f.responding <= 1.00001f)
+                if (f.seconds in 3.95f..4.65f) assertTrue(f.thinking + f.responding > .994f)
+                if (f.thinking > .99f) sawProcessing = true
+                if (f.responding > .99f && f.level > .55f) {
+                    assertTrue(sawProcessing)
+                    sawReply = true
+                }
+            }
+            assertTrue(sawReply)
+            assertTrue(clock.current().responding < .001f)
+        }
+    }
+
+    @Test fun liveSilenceNeverAdvancesTheAssistantAndThinkingTakesPrecedence() {
+        val clock = VoiceMotion()
+        repeat(540) {
+            val f = clock.tick(if (it < 30) .75f else 0f)
+            assertEquals(0f, f.thinking + f.responding, 0f)
+        }
+        repeat(36) { clock.step(1f / 60f, 1f, .8f, true, 1f, responding = true) }
+        assertEquals(0f, clock.current().responding, 0f)
+        assertTrue(clock.current().thinking > .99f)
+        repeat(36) { clock.step(1f / 60f, 1f, .8f, false, 1f, responding = true) }
+        assertTrue(clock.current().responding > .99f && clock.current().level > .79f)
+        val restored = VoiceMotion.restore(clock.snapshot())
+        assertEquals(clock.current(), restored.current())
+        assertEquals(clock.tick(.2f), restored.tick(.2f))
+        assertEquals(0f, VoiceMotion.restore(doubleArrayOf(1.0, .5, 0.0, .2)).current().responding, 0f)
     }
 
     @Test fun pearlOpensInTwelveFramesAtSixtyHertz() {

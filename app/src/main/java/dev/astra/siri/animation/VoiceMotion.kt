@@ -11,7 +11,8 @@ enum class SiriStyle {
 /**
  * A deterministic drawing sample. [seconds] is animation time, [level] is normalized
  * speech energy and [thinking] blends from the listening state (0) to processing (1).
- * [expansion] unfolds the pearl. [reveal] runs the side-key and island entrances.
+ * [expansion] unfolds the pearl. [reveal] controls the entrance.
+ * [responding] blends to the smaller orb shown while the assistant speaks.
  */
 data class SiriFrame(
     val seconds: Float,
@@ -19,16 +20,18 @@ data class SiriFrame(
     val thinking: Float = 0f,
     val expansion: Float = ease(level * 2.5f),
     val reveal: Float = 1f,
+    val responding: Float = 0f,
 )
 
 /** Keep externally supplied samples safe for both shading and Canvas path math. */
 internal fun SiriFrame.bounded(): SiriFrame {
     if (seconds.isFinite() && level in 0f..1f && thinking in 0f..1f &&
-        expansion in 0f..1f && reveal in 0f..1f
+        expansion in 0f..1f && reveal in 0f..1f && responding in 0f..1f
     ) return this
     return SiriFrame(
         if (seconds.isFinite()) seconds else 0f,
         level.normalized(), thinking.normalized(), expansion.normalized(), reveal.normalized(),
+        responding.normalized(),
     )
 }
 
@@ -68,9 +71,16 @@ internal object DemoSpeech {
         return (value * (.95f + .05f * sin(57f * t))).normalized()
     }
 
+    private fun answerStart(t: Float) = ease((t - 4.09f) / .34f)
+
     fun thinking(seconds: Float): Float {
         val t = seconds % PERIOD
-        return ease((t - 3.34f) / .34f) * (1f - ease((t - 4.09f) / .34f))
+        return ease((t - 3.34f) / .34f) * (1f - answerStart(t))
+    }
+
+    fun responding(seconds: Float): Float {
+        val t = seconds % PERIOD
+        return answerStart(t) * (1f - ease((t - 7.96f) / .34f))
     }
 }
 
@@ -80,12 +90,13 @@ internal class VoiceMotion(
     private var energy: Float = 0f,
     private var processing: Float = 0f,
     private var open: Float = 0f,
+    private var reply: Float = 0f,
 ) {
     // Keep the unattenuated energy, so a restore during processing is lossless.
-    fun snapshot() = doubleArrayOf(time, energy.toDouble(), processing.toDouble(), open.toDouble())
+    fun snapshot() = doubleArrayOf(time, energy.toDouble(), processing.toDouble(), open.toDouble(), reply.toDouble())
 
     fun current() = SiriFrame(
-        time.toFloat(), energy * (1f - processing), processing, open, (time.toFloat() / .54f).normalized(),
+        time.toFloat(), energy * (1f - processing), processing, open, (time.toFloat() / .54f).normalized(), reply,
     )
 
     fun step(
@@ -94,6 +105,7 @@ internal class VoiceMotion(
         input: Float?,
         thinking: Boolean?,
         gain: Float,
+        responding: Boolean? = null,
     ): SiriFrame {
         val elapsed = if (dt.isFinite()) dt.coerceIn(0f, .1f) else 0f
         val delta = elapsed * if (speed.isFinite()) speed.coerceIn(.1f, 3f) else 1f
@@ -103,12 +115,22 @@ internal class VoiceMotion(
         val tau = if (target > energy) .035f else .125f
         // A live signal should stay responsive even in slow motion.
         energy += (target - energy) * (1f - exp(-(if (input == null) delta else elapsed) / tau))
-        val desired = when {
+        // Both envelopes have the same time constant. A reply can follow processing
+        // directly without briefly returning to the full-size listening sphere.
+        val automatic = input == null && thinking == null && responding == null
+        val targetProcessing = when {
+            automatic -> DemoSpeech.thinking(seconds)
             thinking == true -> 1f
-            thinking == false || input != null -> 0f
-            else -> DemoSpeech.thinking(seconds)
+            else -> 0f
         }
-        processing += (desired - processing) * (1f - exp(-delta / .065f))
+        val targetReply = when {
+            automatic -> DemoSpeech.responding(seconds)
+            responding == true && thinking != true -> 1f
+            else -> 0f
+        }
+        val blend = 1f - exp(-delta / .065f)
+        processing += (targetProcessing - processing) * blend
+        reply += (targetReply - reply) * blend
         if (input == null) {
             val cycle = seconds % DemoSpeech.PERIOD
             open = ease((cycle - 1.70f) / .20f) * (1f - ease((cycle - 7.72f) / .54f))
@@ -122,6 +144,7 @@ internal class VoiceMotion(
     companion object {
         fun restore(values: DoubleArray) = VoiceMotion(
             values[0], values[1].toFloat(), values[2].toFloat(), values[3].toFloat(),
+            values.getOrNull(4)?.toFloat() ?: 0f,
         )
     }
 }

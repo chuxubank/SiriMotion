@@ -83,9 +83,9 @@ internal fun RoundButton(
 }
 
 @Composable
-internal fun Header(onAdjust: () -> Unit, onExpand: () -> Unit) {
+internal fun Header(onAdjust: () -> Unit, onExpand: () -> Unit, tight: Boolean) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = if (tight) 0.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("Siri", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 34.sp,

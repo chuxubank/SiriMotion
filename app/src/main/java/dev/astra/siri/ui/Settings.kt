@@ -13,14 +13,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,16 +38,27 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
+internal enum class DemoPhase(val label: String) {
+    Auto("自动"), Listening("聆听"), Thinking("思考"), Responding("回答")
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun Settings(
     speed: SliderState,
     gain: SliderState,
+    phase: DemoPhase?,
+    onPhase: (DemoPhase) -> Unit,
+    onReset: () -> Unit,
     onDismiss: () -> Unit,
     onReplay: () -> Unit,
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss, containerColor = Color(0xFF191A20), contentColor = Color.White,
+        sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
     ) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding()
@@ -55,6 +70,29 @@ internal fun Settings(
                 RoundButton(Symbol.Close, "关闭", onDismiss)
             }
             Spacer(Modifier.height(22.dp))
+            if (phase != null) {
+                Text("演示阶段", fontSize = 16.sp)
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier.fillMaxWidth().clip(CircleShape).background(Color(0xFF101117))
+                        .padding(4.dp).selectableGroup(),
+                ) {
+                    for (item in DemoPhase.entries) {
+                        val checked = phase == item
+                        Row(
+                            Modifier.weight(1f).height(46.dp).clip(CircleShape)
+                                .background(if (checked) Color(0xFF3B3D46) else Color.Transparent)
+                                .selectable(checked, role = Role.RadioButton) { onPhase(item) },
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(item.label, color = if (checked) Color.White else Color(0xFFBCBFCC),
+                                fontSize = 15.sp, maxLines = 1)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(22.dp))
+            }
             Setting("动画速度", speed, "${(speed.value * 100).roundToInt() / 100f}×")
             Setting("响应强度", gain, "${(gain.value * 100).roundToInt()}%")
             Spacer(Modifier.height(8.dp))
@@ -70,7 +108,11 @@ internal fun Settings(
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 Text("恢复默认设置", color = Color(0xFFB7BACA),
-                    modifier = Modifier.clickable(role = Role.Button) { speed.value = 1f; gain.value = 1f }.padding(15.dp))
+                    modifier = Modifier.clickable(role = Role.Button) {
+                        speed.value = 1f
+                        gain.value = 1f
+                        onReset()
+                    }.padding(15.dp))
             }
         }
     }

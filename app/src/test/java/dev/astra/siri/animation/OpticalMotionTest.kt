@@ -27,6 +27,66 @@ class OpticalMotionTest {
         }
     }
 
+    @Test fun slowerOrbKeepsTheEntranceAndVolumeResponsive() {
+        val orb = OrbMotion()
+        orb.update(SiriFrame(3.6f, 0f))
+        assertEquals(.5f, orb.phase, .00001f)
+        assertEquals(1.8f, orb.lightTime, .00001f)
+        val quiet = orb.scale
+        orb.update(SiriFrame(3.6f, 1f, reveal = .62f))
+        assertTrue(orb.scale - quiet > .08f)
+        val loud = orb.scale
+        orb.update(SiriFrame(3.6f, 1f, responding = 1f))
+        assertTrue(orb.scale < .66f * loud)
+        val speakingPower = orb.focus[2]
+        val speakingScale = orb.scale
+        orb.update(SiriFrame(3.6f, 0f, responding = 1f))
+        assertTrue(speakingPower - orb.focus[2] > .7f)
+        assertTrue(abs(speakingScale - orb.scale) < .02f)
+    }
+
+    @Test fun sixDiscsFlipInPlaceAndStayInsideTheProcessingSphere() {
+        val orb = OrbMotion()
+        val min = FloatArray(6) { 1f }
+        val max = FloatArray(6)
+        for (frame in 0..360) {
+            orb.update(SiriFrame(frame / 120f, 0f, thinking = 1f))
+            assertEquals(1f, orb.discOpacity, 0f)
+            assertEquals(6, orb.discs.size)
+            orb.discs.forEachIndexed { i, d ->
+                assertEquals(.57f * .57f, d.x * d.x + d.y * d.y, .0001f)
+                val next = orb.discs[(i + 1) % 6]
+                assertEquals(.5f * .57f * .57f, d.x * next.x + d.y * next.y, .0001f)
+                val tilt = d.minor / d.major
+                min[i] = minOf(min[i], tilt)
+                max[i] = maxOf(max[i], tilt)
+                assertTrue(d.major < .23f && d.minor > 0f)
+            }
+        }
+        assertTrue(min.all { it < .13f } && max.all { it > .99f })
+        for (i in 0..100) {
+            val reply = i / 100f
+            orb.update(SiriFrame(3.94f, .9f, thinking = 1f - reply, responding = reply))
+            assertTrue(orb.scale in 0.21f..0.28f)
+            assertTrue(orb.focus[2] <= 1.45f)
+        }
+        orb.update(SiriFrame(4.34f, 0f, thinking = .25f, responding = .75f))
+        assertTrue(orb.focus[2] > 1f)
+    }
+
+    @Test fun reducedMotionKeepsTheDiscsStillAndRetainsVoiceFeedback() {
+        val orb = OrbMotion()
+        fun discsAt(time: Float): List<Float> {
+            orb.update(SiriFrame(time, 0f, thinking = 1f), reducedMotion = true)
+            return orb.discs.flatMap { listOf(it.x, it.y, it.angle, it.minor) }
+        }
+        assertEquals(discsAt(0f), discsAt(3.5f))
+        orb.update(SiriFrame(3f, 0f), reducedMotion = true)
+        val power = orb.focus[2]
+        orb.update(SiriFrame(4f, 1f), reducedMotion = true)
+        assertTrue(orb.focus[2] > power)
+    }
+
     @Test fun capsuleKeepsItsTopAndSeparatesBeadsFromTheWave() {
         val island = LensMotion(island = true)
         for (i in 0..100) {

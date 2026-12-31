@@ -24,6 +24,28 @@ private fun Processing() = ContactSheet(SiriFrame(3.86f, .025f, 1f))
 @Composable
 private fun Compatibility() = ContactSheet(SiriFrame(1.06f, .72f), true)
 
+@Preview(name = "Orb phases", widthDp = 780, heightDp = 540)
+@Composable
+private fun OrbPhases() {
+    Column(Modifier.fillMaxSize().background(Color(0xFF07080C))) {
+        for (row in 0..2) {
+            Row(Modifier.weight(1f)) {
+                for (sample in listOf(
+                    SiriFrame(1.7f, .81f), SiriFrame(3.94f, 0f, thinking = 1f),
+                    SiriFrame(5.36f, .79f, responding = 1f), SiriFrame(6.3f, .03f, responding = 1f),
+                )) {
+                    val cell = Modifier.weight(1f).fillMaxSize()
+                    when (row) {
+                        0 -> SiriVisualizer(SiriStyle.Orb, cell) { sample }
+                        1 -> Box(cell.canvasOptics(SiriStyle.Orb, 0.dp) { sample })
+                        else -> SiriVisualizer(SiriStyle.Ribbon, cell) { sample }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Preview(name = "Optical timeline", widthDp = 960, heightDp = 680)
 @Composable
 private fun Timeline() {
