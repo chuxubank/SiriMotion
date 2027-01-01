@@ -4,18 +4,22 @@
 
 用 Jetpack Compose、Canvas 和 AGSL 在 Android 上实时绘制八款 Siri 语音动效。可以暂停在同一帧切换样式，也可以用麦克风驱动。
 
-[下载演示 APK](https://github.com/chuxubank/SiriMotion/releases/download/v1.2/SiriMotion-1.2-demo.apk) · [Orb 新旧对比（v1.1 与 v1.2）](https://github.com/chuxubank/SiriMotion/releases/download/v1.2/SiriMotion-1.2-Orb.mp4) · [60 FPS 视频](docs/preview.mp4) · [同屏大图](docs/effects.png) · [验证记录](docs/validation.md)
+[下载演示 APK](https://github.com/chuxubank/SiriMotion/releases/download/v1.2/SiriMotion-1.2-demo.apk) · [v1.0 与 v1.2 对比视频（60 帧/秒）](https://github.com/chuxubank/SiriMotion/releases/download/v1.2/SiriMotion-v1.0-v1.2.mp4) · [八款同屏视频（60 帧/秒）](https://github.com/chuxubank/SiriMotion/releases/download/v1.2/SiriMotion-1.2-gallery.mp4)
 
-<p>
-  <img src="docs/app.png" width="281" alt="应用主界面，默认显示流彩光球">
-  <img src="docs/preview.webp" width="343" alt="从经典麦克风到棱镜声波的八款同屏动画">
+<p align="center">
+  <a href="https://github.com/chuxubank/SiriMotion/releases/download/v1.2/SiriMotion-v1.0-v1.2.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/orb-comparison.png"><img src="docs/comparison.webp" width="368" alt="并排对比 v1.0 与 v1.2 的光球聆听、思考和回答阶段，以及边光、灵动岛和棱镜"></picture></a>
+  <a href="https://github.com/chuxubank/SiriMotion/releases/download/v1.2/SiriMotion-1.2-gallery.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/effects.png"><img src="docs/preview.webp" width="368" alt="从经典麦克风到棱镜，v1.2 的八款动画同步播放"></picture></a>
 </p>
+
+对比视频的 **0:03** 可以看到六个白色圆片在 v1.2 的暗色球壳内翻转。**0:08** 开始对比边光、灵动岛和棱镜。
+
+[光球三阶段对比图（PNG）](docs/orb-comparison.png) · [八款同屏大图（PNG）](docs/effects.png) · [验证记录](docs/validation.md)
 
 这是独立的动效研究项目，与 Apple 无关联。演示 APK 使用调试签名，支持 Android 8.0 及以上版本。
 
 ## 体验
 
-- 默认播放无声演示，依次模拟提问、处理和回答。左右滑动、点缩略图或箭头都能换款。演示播放中切换到 Orb、Edge、Island 或 Pearl，会从该款的入场动画开始。先暂停再切换，可对比同一时刻的效果。
+- [应用主界面](docs/app.png)默认播放无声演示，依次模拟提问、处理和回答。左右滑动、点缩略图或箭头都能换款。演示播放中切换到 Orb、Edge、Island 或 Pearl，会从该款的入场动画开始。先暂停再切换，可对比同一时刻的效果。
 - 想单独看某一段，选「流彩光球」或「流动光带」，点右上角的「动画设置」，在「演示阶段」里选「聆听」「思考」或「回答」。动画会恢复播放并保持该阶段。选「自动」、切换款式或输入源、恢复默认设置都能退出单段演示。
 - 点动画区或右上角展开按钮可隐藏控件，按对应设计的相对尺寸和位置显示。全屏下仍能左右滑动，点一下或按返回键回到控制页。
 - 在“动画设置”里可调节 0.25× 到 2× 的速度和 0% 到 200% 的响应强度，也可以从头播放。

@@ -1,6 +1,8 @@
 # SiriMotion 1.2 构建与验证记录
 
-本次调整了两种光球的节奏和阶段切换。[新旧版对比视频](https://github.com/chuxubank/SiriMotion/releases/download/v1.2/SiriMotion-1.2-Orb.mp4)左列为 v1.1，右列为 v1.2，下方标出当前阶段。两列使用相同的模拟音量曲线和时间步长。边光、灵动岛和棱镜的校准记录见 [v1.1](https://github.com/chuxubank/SiriMotion/blob/v1.1/docs/validation.md)。
+[v1.0 与 v1.2 对比视频](https://github.com/chuxubank/SiriMotion/releases/download/v1.2/SiriMotion-v1.0-v1.2.mp4)左列为 v1.0，右列为 v1.2。第 3 秒可以看到新版光球进入思考阶段，第 8 秒开始对比边光、灵动岛和棱镜。也可查看[光球三阶段对比图](orb-comparison.png)。
+
+如需单独查看 v1.2 对两种光球的改动，请看 [v1.1 与 v1.2 的 Orb 和 Ribbon 对比视频](https://github.com/chuxubank/SiriMotion/releases/download/v1.2/SiriMotion-1.2-Orb.mp4)。边光、灵动岛和棱镜的校准记录见 [v1.1](https://github.com/chuxubank/SiriMotion/blob/v1.1/docs/validation.md)。
 
 ## 光球对照
 
@@ -49,7 +51,11 @@
 
 [ComparisonTest.kt](../app/src/androidTest/java/dev/astra/siri/ComparisonTest.kt) 用同一时钟驱动八个 Compose 组件。在 Android 15 上额外传入 instrumentation 参数 `frames=504`，以 1/60 秒步长逐帧导出 PNG。普通设备测试不会写出这些文件。
 
-[八款同屏视频](preview.mp4)为 1080 × 1920，新旧光球对比为 1080 × 1224。两段视频均为 H.264、BT.709、60 帧/秒，全长 8.4 秒，无音轨。[同屏静帧](effects.png)和阶段对照图均取自本次导出。视频帧率由导出步长决定。
+[八款同屏视频](preview.mp4)将 v1.2 的 1080 × 1920 画面重新排版，换上英文标签，保留了完整的 504 帧和 8.4 秒演示周期。[同屏静帧](effects.png)和[两种光球的阶段对照图](orb-phases.png)也取自这次导出。
+
+v1.0 与 v1.2 的对比视频使用两个版本的 Kotlin 动画代码和着色器，通过 Skia 渲染，共 804 帧，时长 13.4 秒。两列使用相同的模拟音量曲线。为了看清圆片翻转，光球片段给两侧的模拟输入都增加了 1.4 秒静音，动画仍按原速播放。应用内的演示时长未变。
+
+两段英文视频均为 1080 × 1350、H.264、60 帧/秒，无音轨。README 中的 WebP 预览为 25 帧/秒，时长与对应视频一致。八款同屏预览从入场完成后开始循环。视频帧率由导出步长决定，设备实测数据见下表。
 
 ### 流畅度抽查
 

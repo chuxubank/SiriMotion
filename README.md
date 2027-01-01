@@ -4,18 +4,22 @@
 
 SiriMotion renders eight Siri-inspired voice animations on Android using Jetpack Compose, Canvas, and AGSL. Pause the demo to compare styles at the same point in time, or use your microphone to see how each animation responds to your voice.
 
-[Download the demo APK](https://github.com/chuxubank/SiriMotion/releases/download/v1.2/SiriMotion-1.2-demo.apk) · [Orb comparison, v1.1 vs v1.2](https://github.com/chuxubank/SiriMotion/releases/download/v1.2/SiriMotion-1.2-Orb.mp4) · [60 fps video](docs/preview.mp4) · [Full-size comparison](docs/effects.png) · [Test results (in Chinese)](docs/validation.md)
+[Download the demo APK](https://github.com/chuxubank/SiriMotion/releases/download/v1.2/SiriMotion-1.2-demo.apk) · [v1.0 vs v1.2 at 60 fps](https://github.com/chuxubank/SiriMotion/releases/download/v1.2/SiriMotion-v1.0-v1.2.mp4) · [All eight styles at 60 fps](https://github.com/chuxubank/SiriMotion/releases/download/v1.2/SiriMotion-1.2-gallery.mp4)
 
-<p>
-  <img src="docs/app.png" width="281" alt="SiriMotion controls with the default Orb animation">
-  <img src="docs/preview.webp" width="343" alt="All eight animations playing in sync, from the classic microphone to the prismatic waveform">
+<p align="center">
+  <a href="https://github.com/chuxubank/SiriMotion/releases/download/v1.2/SiriMotion-v1.0-v1.2.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/orb-comparison.png"><img src="docs/comparison.webp" width="368" alt="Compare v1.0 and v1.2 side by side as Orb listens, thinks, and replies, followed by Edge, Island, and Pearl"></picture></a>
+  <a href="https://github.com/chuxubank/SiriMotion/releases/download/v1.2/SiriMotion-1.2-gallery.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/effects.png"><img src="docs/preview.webp" width="368" alt="All eight v1.2 animations in sync, from the classic microphone to Pearl"></picture></a>
 </p>
+
+At **0:03** in the comparison, six white discs flip inside the darkened v1.2 orb. At **0:08**, the video switches to Edge, Island, and Pearl.
+
+[Orb phase comparison (PNG)](docs/orb-comparison.png) · [Eight-style gallery (PNG)](docs/effects.png) · [Test results (in Chinese)](docs/validation.md)
 
 SiriMotion is an independent project with no affiliation with Apple. The demo APK uses a debug signing key and runs on Android 8.0 (API 26) or later.
 
 ## Try the demo
 
-The app opens in **Demo** (演示) mode. A silent loop simulates a question, a processing phase, and a reply. The app interface is in Chinese.
+The app opens in **Demo** (演示) mode. A silent loop simulates a question, a processing phase, and a reply. The [app controls](docs/app.png) are in Chinese.
 
 - **Switch styles** by swiping left or right, tapping a thumbnail, or using the arrows. In Demo mode, selecting Orb, Edge, Island, or Pearl during playback starts its entrance animation. Pause first to compare styles at the same instant.
 - **Watch a single phase** with Orb (流彩光球) or Ribbon (流动光带). Open Animation settings (动画设置) in the upper right. Under Demo phase (演示阶段), select Listening (聆听), Thinking (思考), or Responding (回答). Playback resumes and stays in that phase until you choose Auto (自动), change styles or input, or reset the settings.
